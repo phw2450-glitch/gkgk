@@ -1,0 +1,51 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "trade-assistant-tool",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-04-17",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "GEMINI_MODEL": "gemini-2.0-flash-lite",
+    "UPLOAD_BUCKET_NAME": "trade-assistant-tool-uploads",
+    "PRESIGN_EXPIRES_SECONDS": "900"
+  },
+  "r2_buckets": [
+    {
+      "binding": "CHART_UPLOADS",
+      "bucket_name": "trade-assistant-tool-uploads"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "trade-assistant-tool",
+      "database_id": "replace-with-your-d1-database-id"
+    }
+  ],
+  "env": {
+    "preview": {
+      "name": "trade-assistant-tool-preview",
+      "vars": {
+        "GEMINI_MODEL": "gemini-2.0-flash-lite",
+        "UPLOAD_BUCKET_NAME": "trade-assistant-tool-uploads-preview",
+        "PRESIGN_EXPIRES_SECONDS": "900"
+      },
+      "r2_buckets": [
+        {
+          "binding": "CHART_UPLOADS",
+          "bucket_name": "trade-assistant-tool-uploads-preview"
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "trade-assistant-tool-preview",
+          "database_id": "replace-with-your-preview-d1-database-id"
+        }
+      ]
+    }
+  }
+}

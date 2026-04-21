@@ -1,0 +1,6 @@
+GEMINI_API_KEY=replace-me
+GEMINI_MODEL=gemini-2.0-flash-lite
+# Optional: enable semantic similarity embeddings
+# GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+UPLOAD_BUCKET_NAME=trade-assistant-tool-uploads
+PRESIGN_EXPIRES_SECONDS=900

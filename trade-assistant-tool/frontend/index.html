@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>급등주 자리분석 보조도구</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>급등주 자리분석 보조도구</h1>
+        <p>차트 업로드 + 회전율 + 매수 후보 구간 분석</p>
+      </div>
+      <div class="badge">MVP</div>
+    </header>
+
+    <main class="grid">
+      <section class="panel form-panel">
+        <h2>분석 입력</h2>
+        <form id="analyzeForm">
+          <div class="two-col">
+            <label>
+              종목명 / 티커
+              <input type="text" id="symbol" placeholder="예: TSLA, SOUN, 리노공업" required />
+            </label>
+            <label>
+              현재가
+              <input type="number" id="currentPrice" step="0.0001" placeholder="예: 1.34" required />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              유통주식수(Float)
+              <input type="number" id="floatShares" step="1" placeholder="예: 120000000" required />
+            </label>
+            <label>
+              당일 거래량
+              <input type="number" id="todayVolume" step="1" placeholder="예: 45000000" required />
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              최근 5일 누적 거래량
+              <input type="number" id="recent5dVolume" step="1" placeholder="예: 180000000" required />
+            </label>
+            <label>
+              시간대
+              <select id="timeframe">
+                <option value="1분봉">1분봉</option>
+                <option value="5분봉">5분봉</option>
+                <option value="10분봉">10분봉</option>
+                <option value="15분봉">15분봉</option>
+                <option value="1시간봉">1시간봉</option>
+                <option value="일봉">일봉</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="two-col">
+            <label>
+              거래 스타일
+              <select id="tradeStyle">
+                <option value="돌파형">돌파형</option>
+                <option value="눌림형">눌림형</option>
+                <option value="혼합형">혼합형</option>
+              </select>
+            </label>
+            <label>
+              차트 이미지 업로드 (여러 장 가능)
+              <input type="file" id="chartFiles" accept="image/*" multiple />
+            </label>
+          </div>
+
+          <label>
+            메모 / 재료 / 내가 보는 포인트
+            <textarea id="notes" rows="5" placeholder="예: 장초반 급등 후 눌림, 거래량 유지, 전고점 1.42"></textarea>
+          </label>
+
+          <button type="submit" class="primary-btn">분석 실행</button>
+        </form>
+      </section>
+
+      <section class="panel preview-panel">
+        <div class="section-header">
+          <h2>업로드 미리보기</h2>
+          <span id="fileCount">0장</span>
+        </div>
+        <div id="previewGrid" class="preview-grid"></div>
+      </section>
+
+      <section class="panel results-panel">
+        <div class="section-header">
+          <h2>분석 결과</h2>
+          <span id="statusPill" class="status idle">대기중</span>
+        </div>
+        <div id="resultsEmpty" class="empty-state">
+          값을 입력하고 분석 실행을 누르면 결과가 여기에 표시됩니다.
+        </div>
+        <div id="resultsWrap" class="results-wrap hidden"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
