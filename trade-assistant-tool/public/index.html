@@ -3,184 +3,295 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>미국 주식 단타 차트 패턴 분석기</title>
-    <link rel="stylesheet" href="/style.css" />
+    <meta
+      name="description"
+      content="칼로리, 영양성분, 식품별 주요 성분과 열·냉동·물 접촉 상황의 변화를 한눈에 비교하는 시각화 웹사이트"
+    />
+    <title>NutriCanvas | 영양성분 시각화</title>
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <div class="app-bg" aria-hidden="true">
+      <span class="grain"></span>
+      <span class="orb orb-mint"></span>
+      <span class="orb orb-citrus"></span>
+      <span class="orb orb-tomato"></span>
+    </div>
+
     <div class="page-shell">
       <header class="hero">
-        <div>
-          <p class="eyebrow">Toss Screenshot Pattern Lab</p>
-          <h1>미국 주식 단타 차트 패턴 분석기</h1>
-          <p class="hero-copy">
-            토스증권 1분봉·10분봉 스크린샷을 보내면 같은 봉 자료와 비슷한 시간 흐름 사례를 먼저 모아,
-            지금이 급등 시작인지 횡보인지 눌림인지 그리고 패턴이 유지되는지까지 읽어주는 모바일 우선 분석 도구입니다.
+        <div class="hero-copy">
+          <p class="eyebrow">NutriCanvas</p>
+          <h1>영양성분을 그림처럼 읽는 웹사이트</h1>
+          <p>
+            식품 라벨의 숫자뿐 아니라 레몬, 딸기, 고추처럼 식품별 주요 성분이 열, 냉동, 물, 산소와
+            만났을 때 어떻게 달라지는지도 가정해 시각화합니다.
           </p>
+          <div class="hero-actions" aria-label="샘플 식품 불러오기">
+            <button class="text-button" type="button" data-sample="greek-yogurt">그릭요거트 볼</button>
+            <button class="text-button" type="button" data-sample="salmon-box">연어 현미 도시락</button>
+            <button class="text-button" type="button" data-sample="ramen">라면 한 그릇</button>
+            <button class="text-button" type="button" data-lab-preset="lemon">레몬 반응 보기</button>
+            <button class="text-button" type="button" data-lab-preset="strawberry">딸기 반응 보기</button>
+            <button class="text-button" type="button" data-lab-preset="chili">고추 반응 보기</button>
+          </div>
         </div>
-        <div class="hero-status">
-          <span id="statusPill" class="status idle">준비됨</span>
-          <span id="healthPill" class="status muted">서버 확인중</span>
-        </div>
+
+        <aside class="score-ticket" aria-label="현재 식품 요약">
+          <span class="ticket-label">Balance Score</span>
+          <strong id="heroScore">0</strong>
+          <span id="heroGrade">입력 대기</span>
+          <div class="ticket-grid">
+            <div>
+              <small>열량</small>
+              <b id="heroCalories">0 kcal</b>
+            </div>
+            <div>
+              <small>중심 영양소</small>
+              <b id="heroLeader">-</b>
+            </div>
+          </div>
+        </aside>
       </header>
 
       <main class="layout">
-        <section class="panel panel-form">
+        <section class="panel input-panel">
           <div class="panel-head">
-            <h2>새 분석</h2>
-            <p>차트만 올리면 같은 시간봉과 비슷한 시간 구간 사례를 우선 모아 10~30분 흐름을 분석합니다.</p>
+            <p class="section-kicker">Nutrition Studio</p>
+            <h2>영양성분 입력</h2>
+            <p>포장지의 1회 제공량 값을 입력하고, 실제 먹는 양에 맞춰 배율을 조정해 보세요.</p>
           </div>
 
-          <form id="analyzeForm" class="form-grid">
-            <label class="field upload-field">
-              <span>차트 이미지</span>
-              <input id="chartFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple required />
-              <small>1분봉이면 1분봉 사례, 10분봉이면 10분봉 사례를 우선 비교합니다. 여러 장을 올려도 됩니다.</small>
-            </label>
-
-            <div id="previewMeta" class="upload-meta">선택된 파일 없음</div>
-            <div id="previewGrid" class="preview-grid"></div>
-
-            <label class="field">
-              <span>메모</span>
-              <textarea
-                id="notes"
-                name="notes"
-                rows="4"
-                placeholder="예: 5:30~6:10 급등 후 7시부터 횡보 / 장초 눌림 / 재돌파 시도처럼 내가 본 흐름을 적어도 됩니다"
-              ></textarea>
-            </label>
-
-            <button id="submitButton" class="primary-button" type="submit">분석 시작</button>
-          </form>
-        </section>
-
-        <section class="panel panel-results">
-          <div class="panel-head">
-            <h2>분석 결과</h2>
-            <p>현재 차트가 어느 단계인지, 같은 봉과 같은 시간 구간 사례가 무엇을 보여주는지 함께 확인합니다.</p>
-          </div>
-
-          <div id="resultsEmpty" class="empty-state">
-            아직 분석 결과가 없습니다. 토스증권 스크린샷을 업로드하고 분석을 실행해 주세요.
-          </div>
-          <div id="resultsWrap" class="results-wrap hidden"></div>
-
-          <div id="outcomePanel" class="outcome-panel hidden">
-            <div class="panel-head slim">
-              <h3>사후 결과 기록</h3>
-              <p>실제 흐름이 패턴을 지켰는지 깨졌는지 저장해 이후 시간대 비교 기준으로 씁니다.</p>
-            </div>
-            <form id="outcomeForm" class="form-grid compact">
-              <div class="field-row">
-                <label class="field">
-                  <span>실제 방향</span>
-                  <select id="actualDirection">
-                    <option value="상승 우세">상승 우세</option>
-                    <option value="중립">중립</option>
-                    <option value="하락 우세">하락 우세</option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span>행동 권고 적합 여부</span>
-                  <select id="actionFit">
-                    <option value="true">적합</option>
-                    <option value="false">부적합</option>
-                  </select>
-                </label>
-              </div>
-              <label class="field">
-                <span>회고 메모</span>
-                <textarea id="outcomeMemo" rows="3" placeholder="예: 1분봉만 강했고 10분봉 저항에 막혀서 눌림 대기가 맞았음"></textarea>
-              </label>
-              <button class="secondary-button" type="submit">사후 결과 저장</button>
-            </form>
-          </div>
-        </section>
-
-        <section class="panel panel-library">
-          <div class="panel-head">
-            <h2>패턴 라이브러리</h2>
-            <p>과거 토스증권 스크린샷을 저장해 같은 시간봉과 비슷한 시간 흐름의 reference case로 사용합니다.</p>
-          </div>
-
-          <form id="referenceForm" class="form-grid">
-            <label class="field upload-field">
-              <span>reference 이미지</span>
-              <input id="referenceFile" type="file" accept="image/png,image/jpeg,image/webp" required />
-              <small>한 번에 1장씩 등록합니다.</small>
-            </label>
-
-            <div id="referencePreviewMeta" class="upload-meta">선택된 파일 없음</div>
-            <div id="referencePreviewGrid" class="preview-grid"></div>
-
+          <form id="nutritionForm" class="nutrition-form">
             <div class="field-row">
               <label class="field">
-                <span>티커(선택)</span>
-                <input id="referenceSymbol" type="text" placeholder="비워도 됩니다" />
+                <span>식품 이름</span>
+                <input id="foodName" name="foodName" type="text" value="그릭요거트 볼" />
               </label>
               <label class="field">
-                <span>시간대</span>
-                <select id="referenceTimeframe">
-                  <option value="1분봉">1분봉</option>
-                  <option value="10분봉">10분봉</option>
-                </select>
+                <span>1회 제공량</span>
+                <input id="serving" name="serving" type="text" value="1 bowl (280 g)" />
               </label>
             </div>
 
-            <label class="field">
-              <span>태그</span>
-              <input id="referenceTags" type="text" placeholder="예: 눌림, 장초, 거래량확대" />
-            </label>
+            <div class="serving-card">
+              <div>
+                <span>먹는 양 배율</span>
+                <strong id="servingMultiplierLabel">1.0x</strong>
+              </div>
+              <input id="servingMultiplier" type="range" min="0.5" max="2.5" step="0.1" value="1" />
+            </div>
 
-            <label class="field">
-              <span>메모</span>
-              <textarea id="referenceNotes" rows="3" placeholder="예: 5~6시 급등, 7~9시 횡보, 이후 재돌파 실패"></textarea>
-            </label>
+            <div class="nutrient-grid">
+              <label class="field nutrient-input nutrient-calories">
+                <span>칼로리</span>
+                <input id="calories" name="calories" type="number" min="0" step="1" value="360" />
+                <small>kcal</small>
+              </label>
+              <label class="field nutrient-input">
+                <span>탄수화물</span>
+                <input id="carbs" name="carbs" type="number" min="0" step="0.1" value="48" />
+                <small>g</small>
+              </label>
+              <label class="field nutrient-input">
+                <span>단백질</span>
+                <input id="protein" name="protein" type="number" min="0" step="0.1" value="24" />
+                <small>g</small>
+              </label>
+              <label class="field nutrient-input">
+                <span>지방</span>
+                <input id="fat" name="fat" type="number" min="0" step="0.1" value="8" />
+                <small>g</small>
+              </label>
+              <label class="field nutrient-input">
+                <span>당류</span>
+                <input id="sugar" name="sugar" type="number" min="0" step="0.1" value="22" />
+                <small>g</small>
+              </label>
+              <label class="field nutrient-input">
+                <span>식이섬유</span>
+                <input id="fiber" name="fiber" type="number" min="0" step="0.1" value="6" />
+                <small>g</small>
+              </label>
+              <label class="field nutrient-input">
+                <span>나트륨</span>
+                <input id="sodium" name="sodium" type="number" min="0" step="1" value="120" />
+                <small>mg</small>
+              </label>
+            </div>
 
-            <button id="referenceSubmitButton" class="secondary-button" type="submit">라이브러리에 저장</button>
+            <details class="target-settings">
+              <summary>일일 기준치 조정</summary>
+              <div class="field-row target-grid">
+                <label class="field">
+                  <span>목표 칼로리</span>
+                  <input id="targetCalories" type="number" min="1" step="50" value="2000" />
+                </label>
+                <label class="field">
+                  <span>목표 단백질(g)</span>
+                  <input id="targetProtein" type="number" min="1" step="5" value="60" />
+                </label>
+                <label class="field">
+                  <span>목표 식이섬유(g)</span>
+                  <input id="targetFiber" type="number" min="1" step="1" value="25" />
+                </label>
+                <label class="field">
+                  <span>나트륨 상한(mg)</span>
+                  <input id="targetSodium" type="number" min="1" step="100" value="2000" />
+                </label>
+                <label class="field">
+                  <span>당류 상한(g)</span>
+                  <input id="targetSugar" type="number" min="1" step="5" value="50" />
+                </label>
+              </div>
+            </details>
           </form>
-
-          <div class="panel-head slim">
-            <h3>최근 reference case</h3>
-          </div>
-          <div id="referenceList" class="history-list"></div>
         </section>
 
-        <section class="panel panel-history">
-          <div class="panel-head">
-            <h2>최근 분석 기록</h2>
-            <p>저장된 분석을 다시 열어 어떤 시간 구간 패턴이 유지됐는지 이어서 확인할 수 있습니다.</p>
+        <section class="panel lab-panel">
+          <div class="panel-head split-head">
+            <div>
+              <p class="section-kicker">Food Reaction Lab</p>
+              <h2>식품별 성분과 상황별 반응</h2>
+              <p>
+                식품을 고르고 열, 냉동, 물 접촉, 공기 노출 같은 상황을 선택하면 주요 영양소와 화학적·물리적
+                변화를 가정해 보여줍니다.
+              </p>
+            </div>
+            <span class="soft-pill">100g 기준 추정</span>
           </div>
-          <div id="historyList" class="history-list"></div>
+
+          <div class="lab-layout">
+            <aside class="lab-controls">
+              <label class="field">
+                <span>식품 선택</span>
+                <select id="labFoodSelect"></select>
+              </label>
+              <label class="field">
+                <span>상황 선택</span>
+                <select id="labScenarioSelect"></select>
+              </label>
+              <div class="serving-card reaction-intensity">
+                <div>
+                  <span>상황 강도</span>
+                  <strong id="reactionIntensityLabel">보통</strong>
+                </div>
+                <input id="reactionIntensity" type="range" min="1" max="3" step="1" value="2" />
+              </div>
+              <button id="loadLabFoodButton" class="outline-button" type="button">이 식품을 영양 입력값으로 불러오기</button>
+            </aside>
+
+            <div class="lab-results">
+              <article class="reaction-hero">
+                <div>
+                  <span id="reactionIcon" class="reaction-icon">LE</span>
+                  <p id="reactionFoodMeta" class="reaction-meta">레몬 · 산성 과일</p>
+                  <h3 id="reactionTitle">열을 가했을 때</h3>
+                  <p id="reactionSummary"></p>
+                </div>
+                <div id="reactionScore" class="reaction-score">중간 변화</div>
+              </article>
+
+              <div class="lab-card-grid">
+                <article class="lab-card">
+                  <h3>주요 영양성분</h3>
+                  <div id="labNutritionFacts" class="lab-facts"></div>
+                </article>
+                <article class="lab-card">
+                  <h3>핵심 성분</h3>
+                  <div id="compoundChips" class="compound-chips"></div>
+                </article>
+                <article class="lab-card lab-card-wide">
+                  <h3>예상 변화</h3>
+                  <div id="reactionChanges" class="reaction-list"></div>
+                </article>
+                <article class="lab-card lab-card-wide">
+                  <h3>영양·감각 변화 지표</h3>
+                  <div id="reactionImpactBars" class="impact-bars"></div>
+                </article>
+                <article class="lab-card lab-card-wide">
+                  <h3>상황별 빠른 비교</h3>
+                  <div id="scenarioMatrix" class="scenario-matrix"></div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel macro-panel">
+          <div class="panel-head split-head">
+            <div>
+              <p class="section-kicker">Macro View</p>
+              <h2>열량 구성</h2>
+            </div>
+            <span id="macroAccuracy" class="soft-pill">라벨 기준</span>
+          </div>
+
+          <div class="macro-stage">
+            <div id="macroDonut" class="macro-donut" role="img" aria-label="탄수화물, 단백질, 지방 열량 비율">
+              <div>
+                <span id="donutFoodName">그릭요거트 볼</span>
+                <strong id="donutCalories">360</strong>
+                <small>kcal</small>
+              </div>
+            </div>
+
+            <div id="macroLegend" class="macro-legend"></div>
+          </div>
+        </section>
+
+        <section class="panel daily-panel">
+          <div class="panel-head">
+            <p class="section-kicker">Daily Value</p>
+            <h2>하루 기준에서 차지하는 비율</h2>
+            <p>칼로리와 권장 영양소는 채울수록, 나트륨과 당류는 낮을수록 보기 좋게 표시합니다.</p>
+          </div>
+          <div id="dailyBars" class="daily-bars"></div>
+        </section>
+
+        <section class="panel radar-panel">
+          <div class="panel-head">
+            <p class="section-kicker">Balance Map</p>
+            <h2>영양 밸런스 지도</h2>
+          </div>
+          <div class="radar-layout">
+            <svg id="radarChart" class="radar-chart" viewBox="0 0 260 260" role="img" aria-label="영양 균형 레이더 차트"></svg>
+            <div>
+              <div id="scoreBreakdown" class="score-breakdown"></div>
+              <p id="balanceSummary" class="balance-summary"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel insights-panel">
+          <div class="panel-head split-head">
+            <div>
+              <p class="section-kicker">Coach Notes</p>
+              <h2>한눈에 보는 해석</h2>
+            </div>
+            <button id="copySummaryButton" class="outline-button" type="button">요약 복사</button>
+          </div>
+          <div id="insightCards" class="insight-grid"></div>
+        </section>
+
+        <section class="panel compare-panel">
+          <div class="panel-head">
+            <p class="section-kicker">Food Compare</p>
+            <h2>샘플 음식과 비교</h2>
+            <p>현재 입력한 식품을 샘플 음식들과 나란히 비교해 어떤 점이 강하고 약한지 확인합니다.</p>
+          </div>
+          <div id="comparisonGrid" class="comparison-grid"></div>
         </section>
       </main>
+
+      <footer class="site-footer">
+        <p>
+          표시되는 영양 점수와 반응 변화는 대표값 기반의 참고용 가정 시뮬레이션입니다. 실제 조리 조건, 품종,
+          시간, pH, 온도에 따라 달라질 수 있습니다.
+        </p>
+      </footer>
     </div>
 
-    <template id="historyItemTemplate">
-      <button class="history-item" type="button">
-        <div class="history-main">
-          <strong class="history-symbol"></strong>
-          <span class="history-action"></span>
-        </div>
-        <div class="history-meta"></div>
-      </button>
-    </template>
-
-    <template id="referenceItemTemplate">
-      <article class="reference-item">
-        <img class="reference-thumb" alt="" />
-        <div class="reference-body">
-          <div class="history-main">
-            <strong class="reference-symbol"></strong>
-            <span class="reference-timeframe"></span>
-          </div>
-          <div class="reference-tags"></div>
-          <p class="reference-notes"></p>
-          <div class="reference-outcome"></div>
-        </div>
-      </article>
-    </template>
-
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
