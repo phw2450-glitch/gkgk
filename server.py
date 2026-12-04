@@ -46,6 +46,7 @@ ERRORS = [
     (r"copyright", "저작권 문제로 삭제된 영상이에요."),
     (r"removed|terminated|deleted", "삭제된 영상이에요."),
     (r"video unavailable|is not available|does not exist|incomplete youtube id|invalid|unsupported url", "영상을 찾을 수 없어요. 링크가 맞는지 확인해 주세요."),
+    (r"http error 403|forbidden", "유튜브가 영상 받기를 막았어요. 잠시 뒤 다시 시도해 주세요."),
     (r"unable to download|connection|timed out|network|urlopen", "유튜브에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."),
 ]
 
@@ -186,7 +187,16 @@ def run_job(job, url, height, vp9):
                     "outtmpl": os.path.join(CACHE, stem + ".%(ext)s"), "progress_hooks": [hook]}
             with yt_dlp.YoutubeDL(opts) as ydl:
                 # 이미 받은 영상 정보를 다시 써서 유튜브에 한 번 더 묻지 않는다 (봇 확인·429 를 덜 만난다)
-                ydl.process_ie_result(info, download=True)
+                try:
+                    ydl.process_ie_result(info, download=True)
+                except yt_dlp.utils.DownloadError as err:
+                    if "403" not in str(err):
+                        raise
+                    # 영상 주소가 403 으로 거절되면 잠시 뒤 새 주소로 한 번 더 받는다
+                    print("download 403, retrying with fresh info")
+                    job.update(message="유튜브가 거절해서 다시 받는 중...")
+                    time.sleep(3)
+                    ydl.download([info.get("webpage_url") or url])
             found = glob.glob(os.path.join(CACHE, stem + ".mp4"))
             if not found:
                 raise RuntimeError("영상 파일을 만들지 못했어요.")
