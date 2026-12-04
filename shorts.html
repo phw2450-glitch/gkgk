@@ -45,6 +45,10 @@ button{cursor:pointer}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .drop b{display:block;font-size:17px;margin:12px 0 6px}
 .drop span{color:var(--mute);font-size:13px}
+.yt{display:flex;gap:8px}
+.yt .inp{flex:1;padding:12px 14px;font-size:16px}
+#ytHint{margin-top:8px}
+.or{color:var(--mute);font-size:12.5px;margin:22px 0 10px}
 .steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px;text-align:left}
 .steps3 div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
 .steps3 strong{display:block;color:var(--accent);font-size:12px;margin-bottom:4px}
@@ -169,8 +173,14 @@ input[type=color]{width:36px;height:30px;border:1px solid var(--line);border-rad
 <!-- 1. 업로드 -->
 <section id="upload">
   <div class="up-wrap">
-    <h1>긴 영상 하나로<br><em>숏츠 여러 개</em>를 자동으로</h1>
-    <p>소리 크기와 화면 변화를 분석해 가장 볼만한 구간을 골라드립니다.<br>세로 화면 변환, 제목·자막까지 넣어서 바로 다운로드하세요. 영상은 서버로 전송되지 않습니다.</p>
+    <h1>유튜브 링크 하나로<br><em>숏츠 여러 개</em>를 자동으로</h1>
+    <p>시청자가 많이 다시 본 구간, 소리 크기, 화면 변화를 분석해 볼만한 구간을 골라드립니다.<br>유튜브 자막도 자동으로 들어갑니다. 세로 화면 변환과 제목을 넣어 바로 다운로드하세요.</p>
+    <form class="yt" id="ytForm">
+      <input class="inp" id="ytUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." aria-label="유튜브 링크" required>
+      <button class="btn primary" id="ytGo">가져와서 자동 편집</button>
+    </form>
+    <div class="hint" id="ytHint">본인 영상이나 사용 허락을 받은 영상에만 사용하세요.</div>
+    <div class="or">또는 내 컴퓨터에 있는 영상</div>
     <label class="drop" id="drop">
       <input type="file" id="file" accept="video/*">
       <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff4d2e" stroke-width="1.8"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
@@ -192,6 +202,7 @@ input[type=color]{width:36px;height:30px;border:1px solid var(--line);border-rad
     <p id="anMsg">준비 중...</p>
     <div class="bar"><i id="anBar"></i></div>
     <ul>
+      <li id="stY" class="hidden">유튜브에서 영상·자막·많이 본 구간 가져오기</li>
       <li id="st0">영상 불러오기</li>
       <li id="st1">오디오 에너지 분석</li>
       <li id="st2">장면 전환 감지</li>
@@ -266,6 +277,11 @@ input[type=color]{width:36px;height:30px;border:1px solid var(--line);border-rad
     </div>
 
     <div class="sec hidden" id="tSubs">
+      <div class="field hidden" id="ytSubs">
+        <label>유튜브 자막 · <span id="ytCapInfo"></span></label>
+        <button class="btn sm" id="btnYtSubs">이 클립에 유튜브 자막 다시 넣기</button>
+        <div class="hint">구간을 옮기면 자막도 따라 바뀝니다. 직접 고친 뒤에는 이 버튼을 눌러야 다시 맞춰집니다.</div>
+      </div>
       <div class="field">
         <label>AI 자동 자막 (Whisper, 브라우저에서 실행)</label>
         <div class="row">
@@ -386,17 +402,55 @@ async function start(file){
   catch(err){ console.error(err); toast('이 영상을 읽지 못했어요. 브라우저가 지원하는 형식(MP4/WebM)인지 확인해 주세요.',4500); show('#upload'); }
 }
 
+// ───────── 유튜브 링크 (server.py 로 실행했을 때)
+let ytMode=false, SERVER=false;
+fetch('/api/ping').then(r=>r.ok?r.json():null).then(j=>{ SERVER=!!(j&&j.ok); }).catch(()=>{}).finally(()=>{
+  if(!SERVER){ $('#ytUrl').disabled=true; $('#ytGo').disabled=true;
+    $('#ytHint').textContent='유튜브 링크는 server.py 로 실행했을 때 쓸 수 있어요 (README 참고). 지금은 아래 파일 업로드만 가능해요.'; }
+});
+async function fetchMedia(url,title){
+  const r=await fetch(url); if(!r.ok) throw new Error('영상 파일을 받지 못했어요');
+  const total=+r.headers.get('Content-Length')||0, reader=r.body.getReader(), parts=[]; let got=0;
+  for(;;){
+    const {done,value}=await reader.read(); if(done) break;
+    parts.push(value); got+=value.length;
+    $('#anMsg').textContent=`영상 불러오는 중 ${(got/1048576).toFixed(0)}MB${total?' / '+(total/1048576).toFixed(0)+'MB':''}`;
+    if(total) $('#anBar').style.width=Math.round(got/total*100)+'%';
+  }
+  return new File(parts,(title||'youtube').slice(0,60)+'.mp4',{type:'video/mp4'});
+}
+$('#ytForm').addEventListener('submit',async e=>{
+  e.preventDefault(); if(!SERVER) return;
+  ytMode=true; show('#analyzing'); stepUI(-1,'유튜브에 요청하는 중...',0);
+  try{
+    const r=await fetch('/api/youtube',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('#ytUrl').value.trim()})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||'요청 실패');
+    let job;
+    for(;;){
+      await new Promise(z=>setTimeout(z,700));
+      job=await (await fetch('/api/job/'+j.job)).json();
+      if(job.stage==='error') throw new Error(job.message);
+      $('#anMsg').textContent=job.message; $('#anBar').style.width=Math.round((job.progress||0)*100)+'%';
+      if(job.stage==='done') break;
+    }
+    const file=await fetchMedia(job.result.media,job.result.title);
+    await analyze(file,job.result);
+  }catch(err){ console.error(err); toast('유튜브 영상을 가져오지 못했어요: '+err.message,7000); show('#upload'); }
+  ytMode=false;
+});
+
 // ───────── 분석
 function stepUI(i,msg,p){
+  $('#stY').className = !ytMode?'hidden':i<0?'on':'done';
   for(let k=0;k<4;k++){ const li=$('#st'+k); li.className = k<i?'done':k===i?'on':''; }
   if(msg) $('#anMsg').textContent=msg;
   if(p!=null) $('#anBar').style.width=Math.round(p*100)+'%';
 }
 
-async function analyze(file){
+async function analyze(file,yt=null){
   show('#analyzing');
   if(S.url) URL.revokeObjectURL(S.url);
-  Object.assign(S,{file,url:URL.createObjectURL(file),pcm:null,energy:null,diffs:[],scenes:[],clips:[],sel:0});
+  Object.assign(S,{file,yt,url:URL.createObjectURL(file),pcm:null,energy:null,diffs:[],scenes:[],clips:[],sel:0});
 
   stepUI(0,'영상 메타데이터 읽는 중...',0.02);
   video.src=S.url; video.load();
@@ -453,8 +507,29 @@ function buildScores(){
   for(const d of S.diffs){ const s=Math.min(n-1,Math.floor(d.t)); mo[s]=Math.max(mo[s],d.v); }
   let last=0; for(let s=0;s<n;s++){ if(mo[s]>0) last=mo[s]; else mo[s]=last; }
   const norm=a=>{ const so=[...a].sort((x,y)=>x-y), lo=so[Math.floor(n*.05)], hi=so[Math.min(n-1,Math.floor(n*.95))], r=(hi-lo)||1; return a.map(x=>Math.max(0,Math.min(1,(x-lo)/r))); };
-  const e=norm(en), m=norm(mo), w=S.energy?0.65:0;
-  S.secScore=e.map((x,i)=>w*x+(1-w)*m[i]);
+  const e=norm(en), m=norm(mo);
+  const hm=S.yt?.heatmap;
+  if(hm&&hm.length){
+    // 유튜브 '많이 다시 본 구간': 재생 시작 직후는 누구나 보는 구간이라 제외
+    const heat=new Float32Array(n), skip=Math.max(5,S.duration*.02);
+    for(const h of hm) for(let s=Math.floor(h.start_time);s<Math.min(n,Math.ceil(h.end_time));s++) if(s>=skip) heat[s]=Math.max(heat[s],h.value);
+    const hh=norm(heat), we=S.energy?0.3:0;
+    S.secScore=e.map((x,i)=>0.5*hh[i]+we*x+(0.5-we)*m[i]);
+  } else {
+    const w=S.energy?0.65:0;
+    S.secScore=e.map((x,i)=>w*x+(1-w)*m[i]);
+  }
+}
+function subsFromCaptions(c){
+  const caps=S.yt?.captions; if(!caps?.length) return [];
+  const L=c.end-c.start;
+  return caps.filter(k=>k.end>c.start+0.2&&k.start<c.end-0.2)
+    .flatMap(k=>{ const a=Math.max(0,k.start-c.start), b=Math.min(L,k.end-c.start); return b-a>0.3?splitChunk(k.text,a,b):[]; });
+}
+function clipLabel(c,i){
+  const mid=(c.start+c.end)/2, ch=S.yt?.chapters?.find(x=>mid>=x.start&&mid<x.end);
+  if(ch) return ch.title;
+  return (S.yt?.heatmap?.length?'많이 본 구간 #':'추천 #')+(i+1);
 }
 
 function pickClips(len,count){
@@ -473,7 +548,13 @@ function pickClips(len,count){
     return {start:st,end:Math.min(D,st+len),score:best?p.v/best:1};
   });
 }
-function makeClips(arr){ return arr.map((c,i)=>({id:Math.random().toString(36).slice(2),label:`추천 #${i+1}`,...c,title:'',offX:0,subs:[],checked:true,thumb:null})); }
+function makeClips(arr){
+  return arr.map((c,i)=>{
+    const cl={id:Math.random().toString(36).slice(2),label:clipLabel(c,i),...c,title:'',offX:0,subs:[],autoSubs:!!S.yt?.captions?.length,checked:true,thumb:null};
+    if(cl.autoSubs) cl.subs=subsFromCaptions(cl);
+    return cl;
+  });
+}
 
 async function makeThumbs(v){
   const own=!v;
@@ -486,6 +567,10 @@ async function makeThumbs(v){
 // ───────── 에디터
 function enterEditor(){
   show('#editor'); S.sel=0; renderClips(); selectClip(0); resizeTL();
+  const caps=S.yt?.captions?.length;
+  $('#ytSubs').classList.toggle('hidden',!caps);
+  if(caps) $('#ytCapInfo').textContent=`${S.yt.captionLang}${S.yt.captionAuto?' 자동 생성':''} 자막 ${caps}줄`;
+  if(S.yt) toast(`${S.yt.heatmap?.length?'많이 다시 본 구간':'소리·화면 변화'}${caps?'과 유튜브 자막':''}을 반영해 클립 ${S.clips.length}개를 만들었어요`,4000);
   const m=pickMime(); $('#fmtHint').textContent=`출력 형식: ${m?m.split(';')[0]:'지원 안 됨'} · 소리 포함 · 재생 속도 그대로 녹화되므로 클립 길이만큼 걸립니다.`;
 }
 
@@ -646,6 +731,13 @@ function drawTL(){
     const h=Math.max(2*d,v*(H-10*d)), x=i*3*d, t=T(x);
     tctx.fillStyle=t>=c.start&&t<=c.end?ACCENT:'#3a3a44'; tctx.fillRect(x,(H-h)/2,2*d,h);
   }
+  const hm=S.yt?.heatmap;
+  if(hm?.length){
+    tctx.beginPath(); tctx.moveTo(0,H);
+    for(const h of hm){ const y=H-h.value*(H-6*d); tctx.lineTo(X(h.start_time),y); tctx.lineTo(X(h.end_time),y); }
+    tctx.lineTo(W,H); tctx.closePath(); tctx.fillStyle='rgba(255,255,255,.09)'; tctx.fill();
+    tctx.strokeStyle='rgba(255,255,255,.5)'; tctx.lineWidth=1.5*d; tctx.stroke();
+  }
   S.clips.forEach((o,i)=>{ if(i===S.sel) return; tctx.fillStyle='rgba(255,255,255,.07)'; tctx.fillRect(X(o.start),0,X(o.end)-X(o.start),H); });
   const a=X(c.start), b=X(c.end);
   tctx.fillStyle='rgba(255,77,46,.16)'; tctx.fillRect(a,0,b-a,H);
@@ -673,14 +765,15 @@ tl.addEventListener('pointermove',e=>{
 tl.addEventListener('pointerup',e=>{
   const c=cur();
   if(drag?.k==='m'&&!drag.moved){ const r=tl.getBoundingClientRect(); video.currentTime=T((e.clientX-r.left)*(devicePixelRatio||1)); }
-  if(drag&&drag.k!=='seek'&&c){ c.thumb=null; makeThumbs().then(renderClips); if(drag.k!=='e') seek(video,c.start); }
+  if(drag&&drag.k!=='seek'&&c){ c.thumb=null; resyncSubs(c); makeThumbs().then(renderClips); if(drag.k!=='e') seek(video,c.start); }
   drag=null;
 });
 function updTrim(){ const c=cur(); if(!c) return; $('#oStart').textContent=fmt(c.start); $('#oEnd').textContent=fmt(c.end); $('#oLen').textContent=(c.end-c.start).toFixed(1)+'초';
   const it=$$('.clip')[S.sel]; if(it) it.querySelector('small').textContent=`${fmt(c.start)} – ${fmt(c.end)} · ${Math.round(c.end-c.start)}초`; }
 $$('.trim [data-n]').forEach(b=>b.onclick=()=>{ const c=cur(), d=+b.dataset.d;
   if(b.dataset.n==='s'){ c.start=Math.max(0,Math.min(c.end-1,c.start+d)); seek(video,c.start); } else { c.end=Math.min(S.duration,Math.max(c.start+1,c.end+d)); seek(video,Math.max(c.start,c.end-1.5)); }
-  updTrim(); });
+  resyncSubs(c); updTrim(); });
+function resyncSubs(c){ if(c.autoSubs){ c.subs=subsFromCaptions(c); if(c===cur()) renderSubs(); } }
 
 // ───────── 오른쪽 패널
 $$('.tabs button').forEach(b=>b.onclick=()=>{ $$('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); ['tText','tSubs','tView'].forEach(id=>$('#'+id).classList.toggle('hidden',id!==b.dataset.tab)); });
@@ -715,20 +808,23 @@ function renderSubs(){
       <textarea class="inp" data-f="text" rows="1" placeholder="자막 내용">${esc(s.text)}</textarea>
     </div>`).join('') || '<div class="hint">자막이 없습니다. AI 자동 자막, 대본 붙여넣기, 또는 "+ 현재 위치"로 추가하세요.</div>';
 }
-$('#subs').addEventListener('input',e=>{ const el=e.target.closest('[data-f]'), box=e.target.closest('.sub'); if(!el||!box) return; const s=cur().subs[+box.dataset.i]; s[el.dataset.f]=el.dataset.f==='text'?el.value:Math.max(0,parseFloat(el.value)||0); });
+$('#btnYtSubs').onclick=()=>{ const c=cur(); c.autoSubs=true; c.subs=subsFromCaptions(c); renderSubs(); toast(`유튜브 자막 ${c.subs.length}개를 넣었어요`); };
+$('#subs').addEventListener('input',e=>{ const el=e.target.closest('[data-f]'), box=e.target.closest('.sub'); if(!el||!box) return; cur().autoSubs=false; const s=cur().subs[+box.dataset.i]; s[el.dataset.f]=el.dataset.f==='text'?el.value:Math.max(0,parseFloat(el.value)||0); });
 $('#subs').addEventListener('change',e=>{ if(e.target.type==='number') renderSubs(); });
 $('#subs').addEventListener('click',e=>{
-  const d=e.target.closest('[data-del]'); if(d){ cur().subs.splice(+d.dataset.del,1); renderSubs(); return; }
+  const d=e.target.closest('[data-del]'); if(d){ cur().autoSubs=false; cur().subs.splice(+d.dataset.del,1); renderSubs(); return; }
   const g=e.target.closest('[data-go]'); if(g){ video.currentTime=cur().start+cur().subs[+g.dataset.go].start+0.01; }
 });
 $('#btnSubAdd').onclick=()=>{
   const c=cur(), t=Math.max(0,video.currentTime-c.start), L=c.end-c.start;
+  c.autoSubs=false;
   c.subs.push({start:+Math.min(t,L-0.5).toFixed(1),end:+Math.min(L,t+2.5).toFixed(1),text:''}); renderSubs();
   const i=c.subs.findIndex(s=>s.text===''&&Math.abs(s.start-Math.min(t,L-0.5))<0.06); $$('.sub textarea')[i>=0?i:c.subs.length-1]?.focus();
 };
 $('#btnBulk').onclick=()=>{
   const lines=$('#bulk').value.split('\n').map(s=>s.trim()).filter(Boolean); if(!lines.length) return toast('대본을 한 줄씩 입력해 주세요');
   const c=cur(), L=c.end-c.start, w=lines.map(l=>Math.max(4,l.length)), tot=w.reduce((a,b)=>a+b,0); let t=0;
+  c.autoSubs=false;
   c.subs=lines.map((text,i)=>{ const d=L*w[i]/tot, s={start:+t.toFixed(2),end:+(t+d).toFixed(2),text}; t+=d; return s; });
   renderSubs(); toast(`${lines.length}개 자막을 배치했어요`);
 };
@@ -762,7 +858,7 @@ $('#btnAsr').onclick=async()=>{
     const L=c.end-c.start;
     const subs=(out.chunks||[]).filter(k=>k.text&&k.text.trim()).flatMap(k=>{ const a=Math.max(0,k.timestamp[0]??0), b=Math.min(L,k.timestamp[1]??a+2.5); return splitChunk(k.text,a,Math.max(a+0.6,b)); });
     if(!subs.length&&out.text?.trim()) subs.push(...splitChunk(out.text,0,L));
-    c.subs=subs; renderSubs();
+    c.subs=subs; c.autoSubs=false; renderSubs();
     st.textContent=subs.length?`자막 ${subs.length}개 생성 완료. 틀린 부분은 아래에서 고치세요.`:'인식된 말소리가 없어요.';
   }catch(e){ console.error(e); st.textContent='자동 자막 실패: '+(e.message||e); }
   btn.disabled=false;
