@@ -17,7 +17,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
-body{font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-font-smoothing:antialiased}
+body{overflow-x:hidden;font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
@@ -40,10 +40,10 @@ button{cursor:pointer}
 .up-wrap h1{font-size:clamp(28px,5vw,44px);font-weight:900;line-height:1.2;letter-spacing:-.02em}
 .up-wrap h1 em{font-style:normal;color:var(--accent)}
 .up-wrap>p{color:var(--sub);margin:14px 0 28px;line-height:1.7}
-.drop{position:relative;border:2px dashed var(--line2);border-radius:16px;padding:48px 20px;background:var(--panel);transition:.2s}
+.drop{display:block;cursor:pointer;position:relative;border:2px dashed var(--line2);border-radius:16px;padding:44px 20px;background:var(--panel);transition:.2s}
 .drop.on,.drop:hover{border-color:var(--accent);background:#1a1210}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.drop b{display:block;font-size:17px;margin:12px 0 6px}
+.drop b{display:block;font-size:17px;margin-bottom:6px}
 .drop span{color:var(--mute);font-size:13px}
 .yt{display:flex;gap:8px}
 .yt .inp{flex:1;padding:12px 14px;font-size:16px}
@@ -173,17 +173,16 @@ input[type=color]{width:36px;height:30px;border:1px solid var(--line);border-rad
 <!-- 1. 업로드 -->
 <section id="upload">
   <div class="up-wrap">
-    <h1>유튜브 링크 하나로<br><em>숏츠 여러 개</em>를 자동으로</h1>
-    <p>시청자가 많이 다시 본 구간, 소리 크기, 화면 변화를 분석해 볼만한 구간을 골라드립니다.<br>유튜브 자막도 자동으로 들어갑니다. 세로 화면 변환과 제목을 넣어 바로 다운로드하세요.</p>
-    <form class="yt" id="ytForm">
+    <h1 id="upTitle">긴 영상 하나로<br><em>숏츠 여러 개</em>를 자동으로</h1>
+    <p id="upDesc">소리 크기와 화면 변화를 분석해 볼만한 구간을 골라드립니다.<br>세로 화면 변환, 제목, 자막까지 넣어서 바로 다운로드하세요.</p>
+    <form class="yt hidden" id="ytForm">
       <input class="inp" id="ytUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." aria-label="유튜브 링크" required>
       <button class="btn primary" id="ytGo">가져와서 자동 편집</button>
     </form>
-    <div class="hint" id="ytHint">본인 영상이나 사용 허락을 받은 영상에만 사용하세요.</div>
-    <div class="or">또는 내 컴퓨터에 있는 영상</div>
+    <div class="hint hidden" id="ytHint">본인 영상이나 사용 허락을 받은 영상에만 사용하세요.</div>
+    <div class="or hidden" id="ytOr">또는 내 컴퓨터에 있는 영상</div>
     <label class="drop" id="drop">
       <input type="file" id="file" accept="video/*">
-      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#ff4d2e" stroke-width="1.8"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
       <b>영상을 끌어다 놓거나 클릭해서 선택</b>
       <span>MP4 · MOV · WebM — 브라우저에서 바로 처리</span>
     </label>
@@ -406,8 +405,10 @@ async function start(file){
 let ytMode=false, SERVER=false;
 const ping = (window.claude&&window.claude.use)||location.protocol==='file:' ? Promise.resolve(null) : fetch('/api/ping').then(r=>r.ok?r.json():null);
 ping.then(j=>{ SERVER=!!(j&&j.ok); }).catch(()=>{}).finally(()=>{
-  if(!SERVER){ $('#ytUrl').disabled=true; $('#ytGo').disabled=true;
-    $('#ytHint').textContent='유튜브 링크는 server.py 로 실행했을 때 쓸 수 있어요 (README 참고). 지금은 아래 파일 업로드만 가능해요.'; }
+  if(!SERVER) return;
+  ['#ytForm','#ytHint','#ytOr'].forEach(s=>$(s).classList.remove('hidden'));
+  $('#upTitle').innerHTML='유튜브 링크 하나로<br><em>숏츠 여러 개</em>를 자동으로';
+  $('#upDesc').innerHTML='시청자가 많이 다시 본 구간, 소리 크기, 화면 변화를 분석해 볼만한 구간을 골라드립니다.<br>유튜브 자막도 자동으로 들어갑니다. 세로 화면 변환과 제목을 넣어 바로 다운로드하세요.';
 });
 async function fetchMedia(url,title){
   const r=await fetch(url); if(!r.ok) throw new Error('영상 파일을 받지 못했어요');
