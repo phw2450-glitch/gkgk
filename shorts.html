@@ -404,7 +404,8 @@ async function start(file){
 
 // ───────── 유튜브 링크 (server.py 로 실행했을 때)
 let ytMode=false, SERVER=false;
-fetch('/api/ping').then(r=>r.ok?r.json():null).then(j=>{ SERVER=!!(j&&j.ok); }).catch(()=>{}).finally(()=>{
+const ping = (window.claude&&window.claude.use)||location.protocol==='file:' ? Promise.resolve(null) : fetch('/api/ping').then(r=>r.ok?r.json():null);
+ping.then(j=>{ SERVER=!!(j&&j.ok); }).catch(()=>{}).finally(()=>{
   if(!SERVER){ $('#ytUrl').disabled=true; $('#ytGo').disabled=true;
     $('#ytHint').textContent='유튜브 링크는 server.py 로 실행했을 때 쓸 수 있어요 (README 참고). 지금은 아래 파일 업로드만 가능해요.'; }
 });
