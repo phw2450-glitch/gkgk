@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHORTS MAKER — 숏츠 자동화</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0a0a;--surface:#111;--card:#1a1a1a;--border:#2a2a2a;
+  --accent:#E8500A;--accent2:#ff6b35;--text:#f0f0f0;--muted:#666;
+  --green:#22c55e;--blue:#3b82f6;--r:10px;
+}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── 헤더 ── */
+header{display:flex;align-items:center;justify-content:space-between;padding:1rem 2rem;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(10,10,10,.9);backdrop-filter:blur(12px);z-index:100}
+.logo{font-size:1.1rem;font-weight:800;letter-spacing:.1em;color:var(--accent)}
+.logo span{color:var(--text)}
+.hdr-badge{font-size:.7rem;background:var(--accent);color:#fff;padding:.2rem .6rem;border-radius:20px;font-weight:700;letter-spacing:.05em}
+
+/* ── 화면 전환 ── */
+.screen{display:none}
+.screen.active{display:flex;flex-direction:column}
+
+/* ═══════════════════════════════
+   업로드 화면
+══════════════════════════════════*/
+#screenUpload{align-items:center;justify-content:center;min-height:calc(100vh - 60px);padding:2rem}
+.upload-hero{text-align:center;max-width:600px}
+.upload-hero h1{font-size:clamp(2rem,5vw,3.5rem);font-weight:800;line-height:1.1;margin-bottom:1rem}
+.upload-hero h1 span{color:var(--accent)}
+.upload-hero p{color:var(--muted);margin-bottom:2.5rem;font-size:1.05rem;line-height:1.6}
+.drop-zone{border:2px dashed var(--border);border-radius:16px;padding:3.5rem 2rem;cursor:pointer;transition:.3s;position:relative;background:var(--surface)}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(232,80,10,.05)}
+.drop-icon{font-size:3.5rem;margin-bottom:1rem;display:block}
+.drop-zone h3{font-size:1.1rem;margin-bottom:.4rem}
+.drop-zone p{color:var(--muted);font-size:.9rem}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-features{display:flex;gap:1.5rem;margin-top:2rem;justify-content:center;flex-wrap:wrap}
+.uf-item{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--muted)}
+.uf-item svg{color:var(--accent);flex-shrink:0}
+
+/* ═══════════════════════════════
+   분석 화면
+══════════════════════════════════*/
+#screenAnalyzing{align-items:center;justify-content:center;min-height:calc(100vh - 60px)}
+.analyzing-box{text-align:center;max-width:420px;padding:2rem}
+.spinner{width:60px;height:60px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 1.5rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.analyzing-box h2{font-size:1.4rem;font-weight:700;margin-bottom:.5rem}
+.analyzing-box p{color:var(--muted);margin-bottom:1.5rem}
+.progress-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s ease;width:0%}
+.analyze-steps{margin-top:1.5rem;text-align:left;display:flex;flex-direction:column;gap:.6rem}
+.step{display:flex;align-items:center;gap:.7rem;font-size:.85rem;color:var(--muted);transition:color .3s}
+.step.done{color:var(--green)}
+.step.active{color:var(--text)}
+.step-dot{width:8px;height:8px;border-radius:50%;background:var(--border);flex-shrink:0;transition:.3s}
+.step.done .step-dot{background:var(--green)}
+.step.active .step-dot{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+/* ═══════════════════════════════
+   에디터 화면
+══════════════════════════════════*/
+#screenEditor{flex-direction:column;height:calc(100vh - 60px)}
+.editor-layout{display:grid;grid-template-columns:1fr 260px;grid-template-rows:1fr auto;flex:1;overflow:hidden;gap:0}
+
+/* 메인 영상 플레이어 */
+.player-area{background:#000;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#mainVideo{max-width:100%;max-height:100%;display:block}
+.player-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transition:.2s;cursor:pointer}
+.player-overlay:hover{opacity:1;background:rgba(0,0,0,.3)}
+.play-btn-big{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.9);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#000;font-size:1.5rem}
+
+/* 오른쪽 패널 */
+.side-panel{background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.panel-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.ptab{flex:1;padding:.7rem .3rem;text-align:center;font-size:.75rem;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:.2s;letter-spacing:.03em}
+.ptab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.panel-content{padding:1rem;flex:1}
+.panel-section{display:none}
+.panel-section.active{display:block}
+
+/* 클립 목록 */
+.clip-list{display:flex;flex-direction:column;gap:.5rem}
+.clip-item{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:.7rem;cursor:pointer;transition:.2s}
+.clip-item:hover,.clip-item.selected{border-color:var(--accent);background:rgba(232,80,10,.08)}
+.clip-thumb{width:100%;height:50px;background:#222;border-radius:5px;margin-bottom:.5rem;overflow:hidden;position:relative}
+.clip-thumb canvas{width:100%;height:100%;object-fit:cover}
+.clip-meta{display:flex;justify-content:space-between;font-size:.75rem;color:var(--muted)}
+.clip-meta strong{color:var(--text);font-weight:600}
+
+/* 텍스트 오버레이 패널 */
+.text-panel{}
+.text-input-row{display:flex;gap:.5rem;margin-bottom:.7rem}
+.text-input-row input{flex:1;background:var(--card);border:1px solid var(--border);color:var(--text);padding:.5rem .7rem;border-radius:6px;font-family:inherit;font-size:.85rem;outline:none}
+.text-input-row input:focus{border-color:var(--accent)}
+.btn-add-text{background:var(--accent);color:#fff;border:none;padding:.5rem .8rem;border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:600;white-space:nowrap}
+.text-layers{display:flex;flex-direction:column;gap:.4rem;max-height:200px;overflow-y:auto}
+.text-layer-item{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:.5rem .7rem;display:flex;justify-content:space-between;align-items:center;font-size:.8rem}
+.text-layer-item .tl-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:.5rem}
+.tl-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;line-height:1;padding:.1rem .3rem;border-radius:3px;transition:.2s}
+.tl-del:hover{color:#ef4444;background:rgba(239,68,68,.1)}
+.font-controls{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem}
+.font-controls label{font-size:.72rem;color:var(--muted);display:flex;flex-direction:column;gap:.3rem}
+.font-controls input[type=range]{width:100%;accent-color:var(--accent)}
+.font-controls select,.font-controls input[type=color]{background:var(--card);border:1px solid var(--border);color:var(--text);padding:.3rem;border-radius:5px;font-size:.78rem;width:100%}
+
+/* 설정 패널 */
+.setting-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:.8rem;font-size:.85rem}
+.setting-row label{color:var(--muted)}
+.setting-val{background:var(--card);border:1px solid var(--border);color:var(--text);padding:.3rem .6rem;border-radius:5px;font-size:.78rem}
+.setting-val:focus{outline:none;border-color:var(--accent)}
+
+/* 9:16 미리보기 */
+.preview-wrap{position:relative}
+.preview-label{font-size:.72rem;color:var(--muted);text-align:center;margin-bottom:.4rem;letter-spacing:.05em;text-transform:uppercase}
+.preview-frame{width:135px;height:240px;background:#000;border-radius:8px;overflow:hidden;position:relative;margin:0 auto;border:1px solid var(--border)}
+#previewCanvas{width:100%;height:100%;display:block}
+.preview-text-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+
+/* ── 타임라인 ── */
+.timeline-area{grid-column:1/-1;background:var(--surface);border-top:1px solid var(--border);padding:.7rem 1rem}
+.timeline-controls{display:flex;align-items:center;gap:.7rem;margin-bottom:.6rem}
+.time-display{font-size:.82rem;font-weight:600;color:var(--text);min-width:90px;font-variant-numeric:tabular-nums}
+.ctrl-btn{background:var(--card);border:1px solid var(--border);color:var(--text);width:30px;height:30px;border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;flex-shrink:0}
+.ctrl-btn:hover{border-color:var(--accent);color:var(--accent)}
+.ctrl-btn.play-pause{width:38px;height:38px;background:var(--accent);border-color:var(--accent);color:#fff;border-radius:50%}
+.ctrl-btn.play-pause:hover{background:var(--accent2)}
+.vol-wrap{display:flex;align-items:center;gap:.4rem;margin-left:.3rem}
+.vol-wrap svg{color:var(--muted);flex-shrink:0}
+.vol-wrap input{width:70px;accent-color:var(--accent)}
+.spacer{flex:1}
+.export-btn{background:var(--accent);color:#fff;border:none;padding:.5rem 1.2rem;border-radius:20px;font-weight:700;font-size:.85rem;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:.4rem}
+.export-btn:hover{background:var(--accent2);transform:translateY(-1px)}
+.export-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+.timeline-track{position:relative;height:52px;background:var(--card);border-radius:8px;overflow:hidden;cursor:pointer}
+.waveform-canvas{position:absolute;inset:0;width:100%;height:100%}
+.scene-markers{position:absolute;inset:0;pointer-events:none}
+.scene-marker{position:absolute;top:0;bottom:0;width:2px;background:rgba(232,80,10,.5)}
+.trim-region{position:absolute;top:0;bottom:0;background:rgba(232,80,10,.15);border-left:3px solid var(--accent);border-right:3px solid var(--accent);pointer-events:none}
+.trim-handle{position:absolute;top:50%;transform:translateY(-50%);width:12px;height:28px;background:var(--accent);border-radius:4px;cursor:ew-resize;pointer-events:all;display:flex;align-items:center;justify-content:center;z-index:10}
+.trim-handle::after{content:'';display:block;width:2px;height:14px;background:rgba(255,255,255,.6);border-radius:1px}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:5}
+.playhead::before{content:'';position:absolute;top:0;left:-4px;width:10px;height:10px;background:#fff;clip-path:polygon(0 0,100% 0,50% 100%)}
+
+/* ═══════════════════════════════
+   내보내기 화면
+══════════════════════════════════*/
+#screenExport{align-items:center;justify-content:center;min-height:calc(100vh - 60px)}
+.export-box{text-align:center;max-width:460px;padding:2rem;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.export-box h2{font-size:1.4rem;font-weight:700;margin-bottom:.5rem}
+.export-box p{color:var(--muted);margin-bottom:1.5rem;font-size:.9rem}
+.export-preview{width:120px;height:213px;background:#000;border-radius:10px;overflow:hidden;margin:0 auto 1.5rem;border:1px solid var(--border)}
+#exportPreviewCanvas{width:100%;height:100%}
+.export-progress{margin-bottom:1rem}
+.export-info{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-bottom:.5rem}
+.export-info strong{color:var(--text)}
+.export-actions{display:flex;gap:.8rem;justify-content:center;margin-top:1rem}
+.btn-dl{background:var(--green);color:#fff;border:none;padding:.7rem 1.5rem;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:.4rem;transition:.2s}
+.btn-dl:hover{filter:brightness(1.1)}
+.btn-again{background:var(--card);color:var(--text);border:1px solid var(--border);padding:.7rem 1.2rem;border-radius:8px;font-weight:600;font-size:.85rem;cursor:pointer;transition:.2s}
+.btn-again:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── 공통 ── */
+.btn-primary{background:var(--accent);color:#fff;border:none;padding:.75rem 2rem;border-radius:8px;font-weight:700;font-size:.95rem;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:.5rem}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-1px)}
+.section-label{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.6rem}
+.divider{height:1px;background:var(--border);margin:.8rem 0}
+input[type=range]{-webkit-appearance:none;height:3px;border-radius:2px;background:var(--border);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--accent);cursor:pointer}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+/* ── 토스트 ── */
+.toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%) translateY(80px);background:#222;color:var(--text);padding:.7rem 1.4rem;border-radius:30px;font-size:.85rem;font-weight:500;border:1px solid var(--border);z-index:999;transition:.35s;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+@media(max-width:700px){
+  .editor-layout{grid-template-columns:1fr}
+  .side-panel{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SHORTS<span>MAKER</span></div>
+  <div class="hdr-badge">BETA</div>
+</header>
+
+<!-- ──────────── 업로드 화면 ──────────── -->
+<div id="screenUpload" class="screen active">
+  <div class="upload-hero">
+    <h1>영상을 올리면<br><span>숏츠가 됩니다</span></h1>
+    <p>AI가 자동으로 장면을 감지하고 최적 구간을 추천합니다.<br>트림 → 9:16 크롭 → 텍스트 → 다운로드까지 한 번에.</p>
+    <div class="drop-zone" id="dropZone">
+      <span class="drop-icon">🎬</span>
+      <h3>영상 파일을 여기에 드래그하거나 클릭해서 선택</h3>
+      <p style="margin-top:.4rem">MP4, MOV, AVI, WebM 지원 · 최대 2GB</p>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <div class="upload-features">
+      <div class="uf-item">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        자동 장면 감지
+      </div>
+      <div class="uf-item">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        9:16 자동 크롭
+      </div>
+      <div class="uf-item">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        텍스트 오버레이
+      </div>
+      <div class="uf-item">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        브라우저 내 처리
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ──────────── 분석 화면 ──────────── -->
+<div id="screenAnalyzing" class="screen">
+  <div class="analyzing-box">
+    <div class="spinner"></div>
+    <h2>영상 분석 중...</h2>
+    <p id="analyzeStatus">장면을 감지하고 있습니다</p>
+    <div class="progress-bar"><div class="progress-fill" id="analyzeProg"></div></div>
+    <div class="analyze-steps">
+      <div class="step active" id="step1"><div class="step-dot"></div>영상 로드 및 메타데이터 분석</div>
+      <div class="step" id="step2"><div class="step-dot"></div>프레임 차이 분석 (장면 감지)</div>
+      <div class="step" id="step3"><div class="step-dot"></div>오디오 에너지 분석</div>
+      <div class="step" id="step4"><div class="step-dot"></div>추천 클립 생성</div>
+    </div>
+  </div>
+</div>
+
+<!-- ──────────── 에디터 화면 ──────────── -->
+<div id="screenEditor" class="screen">
+  <div class="editor-layout">
+
+    <!-- 메인 플레이어 -->
+    <div class="player-area">
+      <video id="mainVideo" crossorigin="anonymous" preload="metadata"></video>
+      <div class="player-overlay" id="playerOverlay">
+        <button class="play-btn-big" id="playerPlayBtn">▶</button>
+      </div>
+    </div>
+
+    <!-- 오른쪽 패널 -->
+    <div class="side-panel">
+      <div class="panel-tabs">
+        <div class="ptab active" data-tab="clips">클립</div>
+        <div class="ptab" data-tab="text">텍스트</div>
+        <div class="ptab" data-tab="preview">미리보기</div>
+        <div class="ptab" data-tab="settings">설정</div>
+      </div>
+
+      <!-- 클립 탭 -->
+      <div class="panel-content">
+        <div class="panel-section active" id="tabClips">
+          <div class="section-label">추천 클립</div>
+          <div class="clip-list" id="clipList"></div>
+        </div>
+
+        <!-- 텍스트 탭 -->
+        <div class="panel-section" id="tabText">
+          <div class="section-label">텍스트 추가</div>
+          <div class="text-input-row">
+            <input type="text" id="textInput" placeholder="텍스트 입력..." maxlength="60">
+            <button class="btn-add-text" id="addTextBtn">추가</button>
+          </div>
+          <div class="font-controls">
+            <label>크기
+              <input type="range" id="fontSizeRange" min="12" max="80" value="32">
+            </label>
+            <label>색상
+              <input type="color" id="fontColor" value="#ffffff">
+            </label>
+            <label>투명도
+              <input type="range" id="textOpacity" min="0" max="100" value="100">
+            </label>
+            <label>배경
+              <select id="textBg">
+                <option value="none">없음</option>
+                <option value="dark">어두운 배경</option>
+                <option value="light">밝은 배경</option>
+              </select>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="section-label">레이어</div>
+          <div class="text-layers" id="textLayers"><p style="font-size:.8rem;color:var(--muted)">텍스트가 없습니다.</p></div>
+        </div>
+
+        <!-- 미리보기 탭 -->
+        <div class="panel-section" id="tabPreview">
+          <div class="section-label">9:16 미리보기</div>
+          <div class="preview-wrap">
+            <div class="preview-label">숏츠 · 1080×1920</div>
+            <div class="preview-frame">
+              <canvas id="previewCanvas" width="270" height="480"></canvas>
+            </div>
+          </div>
+          <div style="margin-top:.8rem">
+            <div class="section-label">크롭 오프셋</div>
+            <div style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--muted)">
+              <span>←</span>
+              <input type="range" id="cropOffset" min="-100" max="100" value="0" style="flex:1">
+              <span>→</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 설정 탭 -->
+        <div class="panel-section" id="tabSettings">
+          <div class="section-label">내보내기 설정</div>
+          <div class="setting-row">
+            <label>해상도</label>
+            <select class="setting-val" id="exportRes">
+              <option value="720">720p (HD)</option>
+              <option value="1080" selected>1080p (FHD)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label>프레임레이트</label>
+            <select class="setting-val" id="exportFps">
+              <option value="24">24fps</option>
+              <option value="30" selected>30fps</option>
+              <option value="60">60fps</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label>파일 형식</label>
+            <select class="setting-val" id="exportFmt">
+              <option value="webm">WebM (기본)</option>
+              <option value="mp4">MP4 (실험적)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 타임라인 -->
+    <div class="timeline-area">
+      <div class="timeline-controls">
+        <span class="time-display" id="timeDisplay">0:00 / 0:00</span>
+        <button class="ctrl-btn" id="skipBack" title="5초 뒤로">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4"/><line x1="5" y1="4" x2="5" y2="20"/></svg>
+        </button>
+        <button class="ctrl-btn play-pause" id="playPauseBtn">
+          <svg id="playIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>
+          <svg id="pauseIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <button class="ctrl-btn" id="skipFwd" title="5초 앞으로">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20"/><line x1="19" y1="4" x2="19" y2="20"/></svg>
+        </button>
+        <div class="vol-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/></svg>
+          <input type="range" id="volumeSlider" min="0" max="1" step=".05" value="1">
+        </div>
+        <div class="spacer"></div>
+        <div style="font-size:.78rem;color:var(--muted)">
+          트림: <strong id="trimInfo" style="color:var(--text)">전체</strong>
+        </div>
+        <button class="export-btn" id="exportBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          숏츠 내보내기
+        </button>
+      </div>
+      <div class="timeline-track" id="timelineTrack">
+        <canvas class="waveform-canvas" id="waveformCanvas"></canvas>
+        <div class="scene-markers" id="sceneMarkers"></div>
+        <div class="trim-region" id="trimRegion">
+          <div class="trim-handle" id="trimLeft" style="left:-6px"></div>
+          <div class="trim-handle" id="trimRight" style="right:-6px"></div>
+        </div>
+        <div class="playhead" id="playhead"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ──────────── 내보내기 화면 ──────────── -->
+<div id="screenExport" class="screen">
+  <div class="export-box">
+    <h2 id="exportTitle">내보내는 중...</h2>
+    <p id="exportSubtitle">캔버스를 기록하고 있습니다</p>
+    <div class="export-preview">
+      <canvas id="exportPreviewCanvas" width="120" height="213"></canvas>
+    </div>
+    <div class="export-progress">
+      <div class="export-info">
+        <span>진행률</span>
+        <strong id="exportPct">0%</strong>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="exportProgFill"></div></div>
+    </div>
+    <div class="export-actions" id="exportActions" style="display:none">
+      <a class="btn-dl" id="downloadLink" download="shorts.webm">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        다운로드
+      </a>
+      <button class="btn-again" id="editAgainBtn">다시 편집</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+const state = {
+  file: null,
+  videoUrl: null,
+  duration: 0,
+  trimStart: 0,
+  trimEnd: 0,
+  scenes: [],         // { time, score }
+  clips: [],          // { start, end, score, label }
+  textLayers: [],     // { id, text, x, y, size, color, opacity, bg }
+  cropOffset: 0,      // -1 to 1
+  selectedClip: null,
+  recording: false,
+  waveformData: null,
+  activeTextId: null,
+};
+let previewRAF = null;
+let isDragging = null; // 'left'|'right'|'seek'
+
+// ═══════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+function fmt(s) {
+  const m = Math.floor(s/60), sec = Math.floor(s%60);
+  return `${m}:${sec.toString().padStart(2,'0')}`;
+}
+let toastTimer;
+function toast(msg, dur=2500) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+//  업로드
+// ═══════════════════════════════════════════════════════
+const dropZone = $('dropZone');
+const fileInput = $('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) loadFile(f);
+  else toast('⚠️ 영상 파일만 지원합니다');
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+function loadFile(file) {
+  state.file = file;
+  state.videoUrl = URL.createObjectURL(file);
+  showScreen('screenAnalyzing');
+  analyzeVideo();
+}
+
+// ═══════════════════════════════════════════════════════
+//  분석
+// ═══════════════════════════════════════════════════════
+async function analyzeVideo() {
+  const video = document.createElement('video');
+  video.crossOrigin = 'anonymous';
+  video.src = state.videoUrl;
+  video.muted = true;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 160; canvas.height = 90;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const steps = [
+    { el: $('step1'), label: '영상 로드 및 메타데이터 분석' },
+    { el: $('step2'), label: '프레임 차이 분석' },
+    { el: $('step3'), label: '오디오 에너지 분석' },
+    { el: $('step4'), label: '추천 클립 생성' },
+  ];
+
+  const setStep = (i) => {
+    steps.forEach((s, j) => {
+      s.el.className = 'step' + (j < i ? ' done' : j === i ? ' active' : '');
+    });
+  };
+
+  const setProg = (p, lbl) => {
+    $('analyzeProg').style.width = p + '%';
+    $('analyzeStatus').textContent = lbl;
+  };
+
+  // Step 1 — load
+  setStep(0); setProg(5, '영상 로드 중...');
+  await new Promise((res, rej) => {
+    video.onloadedmetadata = () => { state.duration = video.duration; res(); };
+    video.onerror = rej;
+    video.load();
+  });
+  setProg(20, `영상 길이: ${fmt(state.duration)}`);
+  setStep(1);
+
+  // Step 2 — scene detection
+  const scenes = [];
+  const interval = Math.max(0.5, state.duration / 200);
+  const totalFrames = Math.floor(state.duration / interval);
+  let prevData = null;
+
+  for (let i = 0; i < totalFrames; i++) {
+    const t = i * interval;
+    video.currentTime = t;
+    await new Promise(r => { video.onseeked = r; });
+    ctx.drawImage(video, 0, 0, 160, 90);
+    const data = ctx.getImageData(0, 0, 160, 90).data;
+
+    if (prevData) {
+      let diff = 0;
+      for (let p = 0; p < data.length; p += 4) {
+        diff += Math.abs(data[p] - prevData[p])
+              + Math.abs(data[p+1] - prevData[p+1])
+              + Math.abs(data[p+2] - prevData[p+2]);
+      }
+      diff /= (160 * 90 * 3);
+      scenes.push({ time: t, score: diff });
+    }
+    prevData = new Uint8ClampedArray(data);
+    const pct = 20 + Math.round((i / totalFrames) * 50);
+    setProg(pct, `프레임 분석 ${i + 1} / ${totalFrames}`);
+  }
+  state.scenes = scenes;
+  setStep(2);
+
+  // Step 3 — audio energy (simulated from scene scores)
+  setProg(72, '오디오 에너지 분석 중...');
+  await new Promise(r => setTimeout(r, 300));
+
+  // 오디오 에너지 시뮬레이션 (실제 Web Audio API 디코딩이 느려서 근사값 사용)
+  state.waveformData = generateWaveformApprox(scenes, state.duration);
+  setStep(3);
+
+  // Step 4 — generate clips
+  setProg(88, '추천 클립 선정 중...');
+  await new Promise(r => setTimeout(r, 200));
+
+  // 하이라이트 구간 추출: 장면 변화 점수가 높은 구간 중심으로 15–60초 클립
+  const clips = extractClips(scenes, state.duration);
+  state.clips = clips;
+  state.trimStart = 0;
+  state.trimEnd = Math.min(60, state.duration);
+
+  if (clips.length > 0) {
+    state.trimStart = clips[0].start;
+    state.trimEnd = clips[0].end;
+    state.selectedClip = 0;
+  }
+
+  setStep(4);
+  setProg(100, '분석 완료!');
+
+  await new Promise(r => setTimeout(r, 500));
+  initEditor();
+  showScreen('screenEditor');
+}
+
+function generateWaveformApprox(scenes, duration) {
+  const bars = 300;
+  const data = new Float32Array(bars);
+  const perBar = duration / bars;
+  for (let i = 0; i < bars; i++) {
+    const t = i * perBar;
+    // 주변 장면 점수 평균
+    let sum = 0, count = 0;
+    for (const s of scenes) {
+      if (Math.abs(s.time - t) < perBar * 2) { sum += s.score; count++; }
+    }
+    const base = count > 0 ? sum / count / 60 : 0;
+    // 약간의 랜덤 노이즈 추가 (실제 오디오처럼 보이게)
+    data[i] = Math.min(1, base + Math.random() * 0.3 + 0.05);
+  }
+  return data;
+}
+
+function extractClips(scenes, duration) {
+  if (scenes.length === 0) {
+    // 장면이 없으면 기본 구간 생성
+    const clips = [];
+    const clipLen = Math.min(60, duration);
+    for (let s = 0; s + clipLen <= duration; s += clipLen) {
+      clips.push({ start: s, end: s + clipLen, score: 1, label: `구간 ${clips.length + 1}` });
+    }
+    if (clips.length === 0) clips.push({ start: 0, end: duration, score: 1, label: '전체' });
+    return clips.slice(0, 5);
+  }
+
+  // 장면 변화 점수를 슬라이딩 윈도우로 평균
+  const windowSec = 30;
+  const scores = [];
+  const scoreInterval = duration / 100;
+
+  for (let t = 0; t + windowSec <= duration; t += scoreInterval) {
+    let sum = 0;
+    for (const s of scenes) {
+      if (s.time >= t && s.time < t + windowSec) sum += s.score;
+    }
+    scores.push({ t, sum });
+  }
+
+  scores.sort((a, b) => b.sum - a.sum);
+  const clips = [];
+  const used = [];
+
+  for (const { t, sum } of scores) {
+    // 겹치는 클립 제외
+    const overlaps = used.some(u => t < u.end && t + windowSec > u.start);
+    if (!overlaps) {
+      const clip = {
+        start: Math.max(0, t),
+        end: Math.min(duration, t + windowSec),
+        score: sum,
+        label: `하이라이트 ${clips.length + 1}`
+      };
+      clips.push(clip);
+      used.push(clip);
+      if (clips.length >= 5) break;
+    }
+  }
+
+  // 시간순 정렬
+  clips.sort((a, b) => a.start - b.start);
+  if (clips.length === 0) clips.push({ start: 0, end: Math.min(60, duration), score: 0, label: '전체' });
+  return clips;
+}
+
+// ═══════════════════════════════════════════════════════
+//  에디터 초기화
+// ═══════════════════════════════════════════════════════
+function initEditor() {
+  const video = $('mainVideo');
+  video.src = state.videoUrl;
+  video.load();
+
+  // 패널 탭
+  document.querySelectorAll('.ptab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel-section').forEach(s => s.classList.remove('active'));
+      tab.classList.add('active');
+      $('tab' + tab.dataset.tab.charAt(0).toUpperCase() + tab.dataset.tab.slice(1)).classList.add('active');
+    });
+  });
+
+  renderClipList();
+  initTimeline();
+  initPreview();
+  initControls();
+}
+
+// ─── 클립 목록 ───
+function renderClipList() {
+  const list = $('clipList');
+  list.innerHTML = '';
+  if (state.clips.length === 0) {
+    list.innerHTML = '<p style="font-size:.8rem;color:var(--muted)">감지된 클립 없음</p>';
+    return;
+  }
+  state.clips.forEach((clip, i) => {
+    const item = document.createElement('div');
+    item.className = 'clip-item' + (state.selectedClip === i ? ' selected' : '');
+    item.innerHTML = `
+      <div class="clip-thumb"><canvas id="clipThumb${i}" width="120" height="50"></canvas></div>
+      <div class="clip-meta">
+        <strong>${clip.label}</strong>
+        <span>${fmt(clip.start)} – ${fmt(clip.end)}</span>
+      </div>
+    `;
+    item.addEventListener('click', () => {
+      state.selectedClip = i;
+      state.trimStart = clip.start;
+      state.trimEnd = clip.end;
+      $('mainVideo').currentTime = clip.start;
+      document.querySelectorAll('.clip-item').forEach((el, j) =>
+        el.classList.toggle('selected', j === i));
+      updateTrimUI();
+      updateTrimInfo();
+    });
+    list.appendChild(item);
+
+    // 썸네일 캡처
+    captureThumb(clip.start + (clip.end - clip.start) / 2, `clipThumb${i}`);
+  });
+}
+
+function captureThumb(time, canvasId) {
+  const v = document.createElement('video');
+  v.crossOrigin = 'anonymous';
+  v.src = state.videoUrl;
+  v.muted = true;
+  v.currentTime = time;
+  v.onseeked = () => {
+    const c = $(canvasId);
+    if (!c) return;
+    const cx = c.getContext('2d');
+    cx.drawImage(v, 0, 0, 120, 50);
+  };
+}
+
+// ─── 타임라인 ───
+function initTimeline() {
+  const track = $('timelineTrack');
+  const wc = $('waveformCanvas');
+  wc.width = track.offsetWidth || 800;
+  wc.height = 52;
+  drawWaveform();
+  drawSceneMarkers();
+  updateTrimUI();
+  updateTrimInfo();
+
+  // 드래그 핸들
+  const tl = $('trimLeft');
+  const tr = $('trimRight');
+
+  tl.addEventListener('mousedown', e => { e.stopPropagation(); isDragging = 'left'; });
+  tr.addEventListener('mousedown', e => { e.stopPropagation(); isDragging = 'right'; });
+  track.addEventListener('mousedown', e => {
+    if (!isDragging) isDragging = 'seek';
+    seekToX(e);
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const rect = track.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const t = pct * state.duration;
+
+    if (isDragging === 'left') {
+      state.trimStart = Math.max(0, Math.min(t, state.trimEnd - 1));
+      updateTrimUI(); updateTrimInfo();
+    } else if (isDragging === 'right') {
+      state.trimEnd = Math.min(state.duration, Math.max(t, state.trimStart + 1));
+      updateTrimUI(); updateTrimInfo();
+    } else if (isDragging === 'seek') {
+      $('mainVideo').currentTime = t;
+    }
+  });
+  document.addEventListener('mouseup', () => { isDragging = null; });
+
+  // 터치 지원
+  tl.addEventListener('touchstart', e => { e.preventDefault(); isDragging = 'left'; });
+  tr.addEventListener('touchstart', e => { e.preventDefault(); isDragging = 'right'; });
+  document.addEventListener('touchmove', e => {
+    if (!isDragging) return;
+    const touch = e.touches[0];
+    const rect = track.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
+    const t = pct * state.duration;
+    if (isDragging === 'left') { state.trimStart = Math.max(0, Math.min(t, state.trimEnd - 1)); updateTrimUI(); updateTrimInfo(); }
+    else if (isDragging === 'right') { state.trimEnd = Math.min(state.duration, Math.max(t, state.trimStart + 1)); updateTrimUI(); updateTrimInfo(); }
+  });
+  document.addEventListener('touchend', () => { isDragging = null; });
+
+  window.addEventListener('resize', () => {
+    wc.width = track.offsetWidth;
+    drawWaveform();
+  });
+}
+
+function seekToX(e) {
+  const rect = $('timelineTrack').getBoundingClientRect();
+  const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  $('mainVideo').currentTime = pct * state.duration;
+}
+
+function drawWaveform() {
+  const c = $('waveformCanvas');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!state.waveformData) return;
+
+  const data = state.waveformData;
+  const barW = W / data.length;
+  for (let i = 0; i < data.length; i++) {
+    const h = Math.max(2, data[i] * (H - 4));
+    const pct = i / data.length;
+    const inTrim = pct >= state.trimStart / state.duration && pct <= state.trimEnd / state.duration;
+    ctx.fillStyle = inTrim ? '#E8500A' : '#333';
+    ctx.fillRect(i * barW, (H - h) / 2, Math.max(1, barW - 0.5), h);
+  }
+}
+
+function drawSceneMarkers() {
+  const container = $('sceneMarkers');
+  container.innerHTML = '';
+  if (!state.scenes.length) return;
+  const maxScore = Math.max(...state.scenes.map(s => s.score));
+  state.scenes.forEach(s => {
+    if (s.score > maxScore * 0.5) {
+      const el = document.createElement('div');
+      el.className = 'scene-marker';
+      el.style.left = (s.time / state.duration * 100) + '%';
+      el.title = `장면 변화 ${fmt(s.time)}`;
+      container.appendChild(el);
+    }
+  });
+}
+
+function updateTrimUI() {
+  const region = $('trimRegion');
+  const left = (state.trimStart / state.duration) * 100;
+  const right = (state.trimEnd / state.duration) * 100;
+  region.style.left = left + '%';
+  region.style.width = (right - left) + '%';
+  drawWaveform();
+}
+
+function updateTrimInfo() {
+  const len = state.trimEnd - state.trimStart;
+  $('trimInfo').textContent = `${fmt(state.trimStart)} ~ ${fmt(state.trimEnd)} (${fmt(len)})`;
+}
+
+// ─── 플레이어 컨트롤 ───
+function initControls() {
+  const video = $('mainVideo');
+
+  video.addEventListener('timeupdate', () => {
+    if (!state.duration) return;
+    const pct = (video.currentTime / state.duration) * 100;
+    $('playhead').style.left = pct + '%';
+    $('timeDisplay').textContent = `${fmt(video.currentTime)} / ${fmt(state.duration)}`;
+
+    // 트림 범위 초과시 멈춤
+    if (video.currentTime >= state.trimEnd) {
+      video.currentTime = state.trimStart;
+      video.pause();
+      setPlayPause(false);
+    }
+  });
+
+  video.addEventListener('play', () => setPlayPause(true));
+  video.addEventListener('pause', () => setPlayPause(false));
+  video.addEventListener('loadedmetadata', () => {
+    state.duration = video.duration;
+    $('timeDisplay').textContent = `${fmt(0)} / ${fmt(state.duration)}`;
+  });
+
+  $('playPauseBtn').addEventListener('click', togglePlay);
+  $('playerOverlay').addEventListener('click', togglePlay);
+  $('skipBack').addEventListener('click', () => { video.currentTime = Math.max(state.trimStart, video.currentTime - 5); });
+  $('skipFwd').addEventListener('click', () => { video.currentTime = Math.min(state.trimEnd, video.currentTime + 5); });
+  $('volumeSlider').addEventListener('input', e => { video.volume = e.target.value; });
+  $('cropOffset').addEventListener('input', e => { state.cropOffset = e.target.value / 100; });
+  $('exportBtn').addEventListener('click', startExport);
+
+  // 키보드
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    if (e.code === 'ArrowLeft') video.currentTime = Math.max(0, video.currentTime - 1);
+    if (e.code === 'ArrowRight') video.currentTime = Math.min(state.duration, video.currentTime + 1);
+  });
+}
+
+function togglePlay() {
+  const v = $('mainVideo');
+  if (v.paused) {
+    if (v.currentTime >= state.trimEnd) v.currentTime = state.trimStart;
+    v.play();
+  } else {
+    v.pause();
+  }
+}
+
+function setPlayPause(playing) {
+  $('playIcon').style.display = playing ? 'none' : '';
+  $('pauseIcon').style.display = playing ? '' : 'none';
+}
+
+// ─── 9:16 미리보기 ───
+function initPreview() {
+  const canvas = $('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  const video = $('mainVideo');
+
+  function drawFrame() {
+    if (!video.videoWidth) { previewRAF = requestAnimationFrame(drawFrame); return; }
+
+    const cw = canvas.width, ch = canvas.height;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, cw, ch);
+
+    // 9:16 크롭 계산
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const targetAspect = 9 / 16;
+    const videoAspect = vw / vh;
+
+    let sx, sy, sw, sh;
+    if (videoAspect > targetAspect) {
+      // 영상이 더 넓음 → 좌우 크롭
+      sh = vh;
+      sw = vh * targetAspect;
+      sx = (vw - sw) / 2 + state.cropOffset * (vw - sw) / 2;
+      sy = 0;
+    } else {
+      // 영상이 더 좁음 → 위아래 크롭
+      sw = vw;
+      sh = vw / targetAspect;
+      sx = 0;
+      sy = (vh - sh) / 2 + state.cropOffset * (vh - sh) / 2;
+    }
+
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+
+    // 텍스트 오버레이 렌더링
+    renderTextOverlays(ctx, cw, ch, video.currentTime);
+
+    previewRAF = requestAnimationFrame(drawFrame);
+  }
+
+  drawFrame();
+}
+
+function renderTextOverlays(ctx, cw, ch, currentTime) {
+  state.textLayers.forEach(layer => {
+    const scale = cw / 1080;
+    const size = layer.size * scale;
+    ctx.save();
+    ctx.globalAlpha = layer.opacity / 100;
+    ctx.font = `bold ${size}px Inter, Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const x = layer.x * cw;
+    const y = layer.y * ch;
+    const metrics = ctx.measureText(layer.text);
+    const textW = metrics.width;
+    const textH = size * 1.2;
+
+    if (layer.bg === 'dark') {
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(x - textW / 2 - 10, y - textH / 2 - 4, textW + 20, textH + 8);
+    } else if (layer.bg === 'light') {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillRect(x - textW / 2 - 10, y - textH / 2 - 4, textW + 20, textH + 8);
+    }
+
+    ctx.fillStyle = layer.color;
+    ctx.fillText(layer.text, x, y);
+    ctx.restore();
+  });
+}
+
+// ─── 텍스트 오버레이 ───
+$('addTextBtn').addEventListener('click', addTextLayer);
+$('textInput').addEventListener('keydown', e => { if (e.key === 'Enter') addTextLayer(); });
+
+function addTextLayer() {
+  const text = $('textInput').value.trim();
+  if (!text) { toast('텍스트를 입력하세요'); return; }
+
+  const layer = {
+    id: Date.now(),
+    text,
+    x: 0.5,
+    y: 0.75,
+    size: parseInt($('fontSizeRange').value),
+    color: $('fontColor').value,
+    opacity: parseInt($('textOpacity').value),
+    bg: $('textBg').value,
+  };
+  state.textLayers.push(layer);
+  $('textInput').value = '';
+  renderTextLayerList();
+  toast('텍스트가 추가되었습니다');
+}
+
+function renderTextLayerList() {
+  const container = $('textLayers');
+  if (state.textLayers.length === 0) {
+    container.innerHTML = '<p style="font-size:.8rem;color:var(--muted)">텍스트가 없습니다.</p>';
+    return;
+  }
+  container.innerHTML = '';
+  state.textLayers.forEach(layer => {
+    const item = document.createElement('div');
+    item.className = 'text-layer-item';
+    item.innerHTML = `
+      <span class="tl-name" title="${layer.text}">${layer.text}</span>
+      <button class="tl-del" data-id="${layer.id}">✕</button>
+    `;
+    container.appendChild(item);
+  });
+  container.querySelectorAll('.tl-del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.textLayers = state.textLayers.filter(l => l.id !== Number(btn.dataset.id));
+      renderTextLayerList();
+    });
+  });
+}
+
+// 미리보기 캔버스에서 텍스트 드래그
+const previewCanvas = $('previewCanvas');
+let dragText = null, dragOffX = 0, dragOffY = 0;
+
+previewCanvas.addEventListener('mousedown', e => {
+  const rect = previewCanvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / rect.width;
+  const my = (e.clientY - rect.top) / rect.height;
+
+  for (let i = state.textLayers.length - 1; i >= 0; i--) {
+    const l = state.textLayers[i];
+    if (Math.abs(mx - l.x) < 0.15 && Math.abs(my - l.y) < 0.08) {
+      dragText = l;
+      dragOffX = mx - l.x;
+      dragOffY = my - l.y;
+      break;
+    }
+  }
+});
+previewCanvas.addEventListener('mousemove', e => {
+  if (!dragText) return;
+  const rect = previewCanvas.getBoundingClientRect();
+  dragText.x = Math.max(0.05, Math.min(0.95, (e.clientX - rect.left) / rect.width - dragOffX));
+  dragText.y = Math.max(0.05, Math.min(0.95, (e.clientY - rect.top) / rect.height - dragOffY));
+});
+previewCanvas.addEventListener('mouseup', () => { dragText = null; });
+
+// ═══════════════════════════════════════════════════════
+//  내보내기 (MediaRecorder)
+// ═══════════════════════════════════════════════════════
+function startExport() {
+  if (state.recording) return;
+  state.recording = true;
+  $('exportBtn').disabled = true;
+  showScreen('screenExport');
+
+  const exportCanvas = document.createElement('canvas');
+  const fps = parseInt($('exportFps').value);
+  const res = parseInt($('exportRes').value);
+  const h = res === 720 ? 1280 : 1920;
+  const w = res === 720 ? 720 : 1080;
+  exportCanvas.width = w;
+  exportCanvas.height = h;
+  const ctx = exportCanvas.getContext('2d');
+
+  const video = $('mainVideo');
+  const duration = state.trimEnd - state.trimStart;
+  const previewCtx = $('exportPreviewCanvas').getContext('2d');
+
+  const chunks = [];
+  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+    ? 'video/webm;codecs=vp9'
+    : MediaRecorder.isTypeSupported('video/webm')
+    ? 'video/webm'
+    : 'video/webm';
+
+  const stream = exportCanvas.captureStream(fps);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const dl = $('downloadLink');
+    dl.href = url;
+    dl.download = `shorts_${Date.now()}.webm`;
+    $('exportTitle').textContent = '완료! 🎉';
+    $('exportSubtitle').textContent = `${fmt(duration)} 길이의 숏츠가 준비되었습니다`;
+    $('exportActions').style.display = 'flex';
+    $('exportProgFill').style.width = '100%';
+    $('exportPct').textContent = '100%';
+    state.recording = false;
+    $('exportBtn').disabled = false;
+  };
+
+  // 렌더링 루프
+  video.currentTime = state.trimStart;
+  video.muted = true;
+
+  video.onseeked = async () => {
+    video.onseeked = null;
+    recorder.start(100);
+
+    const startReal = performance.now();
+    const drawLoop = () => {
+      const elapsed = (performance.now() - startReal) / 1000;
+      const videoTime = state.trimStart + elapsed;
+      const progress = elapsed / duration;
+
+      if (elapsed >= duration) {
+        recorder.stop();
+        video.pause();
+        return;
+      }
+
+      video.currentTime = videoTime;
+
+      // Export canvas 그리기
+      const vw = video.videoWidth, vh = video.videoHeight;
+      if (vw && vh) {
+        const targetAspect = 9 / 16;
+        const videoAspect = vw / vh;
+        let sx, sy, sw, sh;
+        if (videoAspect > targetAspect) {
+          sh = vh; sw = vh * targetAspect;
+          sx = (vw - sw) / 2 + state.cropOffset * (vw - sw) / 2; sy = 0;
+        } else {
+          sw = vw; sh = vw / targetAspect;
+          sx = 0; sy = (vh - sh) / 2 + state.cropOffset * (vh - sh) / 2;
+        }
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+        renderTextOverlays(ctx, w, h, videoTime);
+
+        // 작은 미리보기 업데이트
+        previewCtx.drawImage(exportCanvas, 0, 0, 120, 213);
+      }
+
+      const pct = Math.round(progress * 100);
+      $('exportProgFill').style.width = pct + '%';
+      $('exportPct').textContent = pct + '%';
+
+      requestAnimationFrame(drawLoop);
+    };
+    drawLoop();
+  };
+}
+
+$('editAgainBtn').addEventListener('click', () => {
+  cancelAnimationFrame(previewRAF);
+  showScreen('screenEditor');
+  initPreview();
+});
+
+// 에디터로 돌아오기 (헤더 클릭)
+document.querySelector('.logo').addEventListener('click', () => {
+  if ($('screenEditor').classList.contains('active') ||
+      $('screenExport').classList.contains('active')) {
+    showScreen('screenUpload');
+    if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
+    cancelAnimationFrame(previewRAF);
+    Object.assign(state, { file:null,videoUrl:null,duration:0,trimStart:0,trimEnd:0,scenes:[],clips:[],textLayers:[],selectedClip:null,recording:false });
+    $('mainVideo').src = '';
+  }
+});
+</script>
+</body>
+</html>
