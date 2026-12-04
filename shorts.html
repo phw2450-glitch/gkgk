@@ -819,9 +819,9 @@ async function runExport(list){
     done+=L;
     if(S.cancel) break;
     const ext=blob.type.includes('mp4')?'mp4':'webm', base=(c.title.trim()||c.label).replace(/[\\/:*?"<>|\n]/g,'').slice(0,40);
-    const r={url:URL.createObjectURL(blob),name:`${base}_${i+1}.${ext}`,size:blob.size,c};
+    const r={blob,url:URL.createObjectURL(blob),name:`${base}_${i+1}.${ext}`,size:blob.size,c};
     results.push(r);
-    $('#results').insertAdjacentHTML('beforeend',`<div class="res"><video src="${r.url}" controls playsinline preload="metadata"></video><b>${esc(r.name)}</b><small>${(r.size/1048576).toFixed(1)}MB · ${Math.round(L)}초</small><a class="btn sm primary" href="${r.url}" download="${esc(r.name)}">다운로드</a></div>`);
+    $('#results').insertAdjacentHTML('beforeend',`<div class="res"><video src="${r.url}" controls playsinline preload="metadata"></video><b>${esc(r.name)}</b><small>${(r.size/1048576).toFixed(1)}MB · ${Math.round(L)}초</small><button class="btn sm primary" style="width:100%" data-dl="${results.length-1}">다운로드</button></div>`);
   }
   S.exporting=false; selectClip(S.sel);
   $('#exLive').classList.add('hidden'); $('#btnCancel').classList.add('hidden'); $('#btnClose').classList.remove('hidden');
@@ -833,7 +833,24 @@ $('#btnExportOne').onclick=()=>runExport([cur()]);
 $('#btnExportAll').onclick=()=>runExport(S.clips.filter(c=>c.checked));
 $('#btnCancel').onclick=()=>{ S.cancel=true; };
 $('#btnClose').onclick=()=>$('#modal').classList.add('hidden');
-$('#btnDlAll').onclick=async()=>{ for(const r of results){ const a=document.createElement('a'); a.href=r.url; a.download=r.name; document.body.appendChild(a); a.click(); a.remove(); await new Promise(z=>setTimeout(z,400)); } };
+// claude.ai 안에서는 downloads 기능으로, 일반 브라우저에서는 링크로 저장
+const IN_CLAUDE=!!(window.claude&&window.claude.use);
+let DL=null;
+if(IN_CLAUDE) window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{});
+async function saveResult(r){
+  if(DL){
+    try{ await DL.save({filename:r.name,data:r.blob}); return true; }
+    catch(e){ if(e&&e.code==='declined') return false; toast('저장하지 못했어요: '+((e&&(e.message||e.code))||e),4000); return false; }
+  }
+  if(IN_CLAUDE){ toast('이 화면에서는 저장 기능을 쓸 수 없어요',4000); return false; }
+  const a=document.createElement('a'); a.href=r.url; a.download=r.name; document.body.appendChild(a); a.click(); a.remove(); return true;
+}
+$('#results').addEventListener('click',e=>{ const b=e.target.closest('[data-dl]'); if(b) saveResult(results[+b.dataset.dl]); });
+$('#btnDlAll').onclick=async()=>{ for(const r of results){ const ok=await saveResult(r); if(!ok&&DL) break; await new Promise(z=>setTimeout(z,400)); } };
+if(IN_CLAUDE){
+  $('#btnAsr').disabled=true;
+  $('#asrStatus').textContent='claude.ai 화면 안에서는 음성인식 모델을 내려받을 수 없어 꺼져 있어요. 대본 붙여넣기를 쓰거나, shorts.html 파일을 브라우저에서 직접 열면 사용할 수 있어요.';
+}
 $('#btnNew').onclick=()=>{ if(S.exporting) return; video.pause(); show('#upload'); };
 </script>
 </body>
