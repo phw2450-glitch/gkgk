@@ -10,6 +10,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import tempfile
 import threading
 import time
 import uuid
@@ -17,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 import yt_dlp
+from yt_dlp.networking import Request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(ROOT, "cache")
@@ -29,7 +32,30 @@ JOBS = {}
 def base_opts():
     # yt-dlp needs a JS runtime for YouTube; deno is its default, node also works
     rt = {name: {} for name in ("deno", "node") if shutil.which(name)}
-    return {"quiet": True, "no_warnings": True, "noplaylist": True, "js_runtimes": rt}
+    return {"quiet": True, "no_warnings": True, "noprogress": True, "noplaylist": True, "js_runtimes": rt}
+
+
+# yt-dlp 의 영어 오류를 사용자가 읽을 수 있는 한국어로 바꾼다
+ERRORS = [
+    (r"private video", "비공개 영상이라 가져올 수 없어요."),
+    (r"sign in to confirm your age|age[- ]restricted|inappropriate for some users", "연령 제한 영상이라 가져올 수 없어요."),
+    (r"members[- ]only|join this channel", "채널 멤버십 전용 영상이라 가져올 수 없어요."),
+    (r"not a bot|too many requests|http error 429", "유튜브가 잠시 요청을 막았어요. 몇 분 뒤에 다시 시도해 주세요."),
+    (r"available in your country|blocked it in your country|geo.?restrict", "이 지역에서는 볼 수 없는 영상이에요."),
+    (r"premieres in|live event will begin|this live event", "아직 공개되지 않은 영상이에요."),
+    (r"copyright", "저작권 문제로 삭제된 영상이에요."),
+    (r"removed|terminated|deleted", "삭제된 영상이에요."),
+    (r"video unavailable|is not available|does not exist|incomplete youtube id|invalid|unsupported url", "영상을 찾을 수 없어요. 링크가 맞는지 확인해 주세요."),
+    (r"unable to download|connection|timed out|network|urlopen", "유튜브에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."),
+]
+
+
+def korean_error(msg):
+    low = msg.lower()
+    for pat, ko in ERRORS:
+        if re.search(pat, low):
+            return ko
+    return "영상을 가져오지 못했어요. (" + msg[:200] + ")"
 
 
 def pick_track(tracks, prefs):
@@ -44,41 +70,82 @@ def pick_track(tracks, prefs):
     return None
 
 
-def parse_json3(raw):
-    rows = []
+def parse_json3(raw, word_level=False):
+    """json3 자막 → (줄 목록, 단어 목록). 자동 자막은 단어마다 시각이 있어 단어 목록도 만든다."""
+    rows, words = [], []
     for e in json.loads(raw).get("events", []):
-        text = "".join(s.get("utf8", "") for s in e.get("segs") or []).replace("\n", " ").strip()
+        segs = e.get("segs") or []
+        text = "".join(s.get("utf8", "") for s in segs).replace("\n", " ").strip()
         if not text:
             continue
         st = e.get("tStartMs", 0) / 1000
-        rows.append([st, st + e.get("dDurationMs", 0) / 1000, re.sub(r"\s+", " ", text)])
+        en = st + e.get("dDurationMs", 0) / 1000
+        rows.append([st, en, re.sub(r"\s+", " ", text)])
+        if word_level:
+            ev = []
+            for s in segs:
+                w = s.get("utf8", "").strip()
+                if w:
+                    ev.append([st + s.get("tOffsetMs", 0) / 1000, w])
+            for i, (t, w) in enumerate(ev):
+                words.append([t, ev[i + 1][0] if i + 1 < len(ev) else en, w])
     rows.sort(key=lambda r: r[0])
     for a, b in zip(rows, rows[1:]):  # auto captions overlap while rolling
         if b[0] > a[0]:
             a[1] = min(a[1], b[0])
-    return [{"start": round(a, 2), "end": round(b, 2), "text": t} for a, b, t in rows if b > a]
+    words.sort(key=lambda w: w[0])
+    for a, b in zip(words, words[1:]):
+        a[1] = min(a[1], b[0]) if b[0] > a[0] else a[1]
+    caps = [{"start": round(a, 2), "end": round(b, 2), "text": t} for a, b, t in rows if b > a]
+    return caps, [[round(a, 2), round(b, 2), w] for a, b, w in words]
 
 
 def fetch_captions(ydl, info):
+    """(줄, 단어, 언어, 자동 여부, 오류) — 유튜브가 자막 요청을 자주 429 로 막아서 몇 번 다시 시도한다."""
     orig = (info.get("language") or "").split("-")[0]
     prefs = [orig, "ko", "en"]
+    err = None
     for kind in ("subtitles", "automatic_captions"):
         tracks = info.get(kind) or {}
         key = pick_track(tracks, prefs)
-        if key:
-            url = next(f["url"] for f in tracks[key] if f.get("ext") == "json3")
+        if not key:
+            continue
+        fmt = next(f for f in tracks[key] if f.get("ext") == "json3")
+        ext = {}
+        if fmt.get("impersonate"):  # 유튜브 자막 주소는 브라우저처럼 요청해야 429 를 덜 받는다 (curl_cffi 필요)
+            target, _ = ydl._parse_impersonate_targets(fmt["impersonate"])
+            if target:
+                ext["impersonate"] = target
+        req = Request(fmt["url"], headers=fmt.get("http_headers") or {}, extensions=ext)
+        for wait in (0, 2, 5, 10):
+            time.sleep(wait)
             try:
-                caps = parse_json3(ydl.urlopen(url).read())
-            except Exception as err:  # captions are optional
-                print("captions failed:", err)
-                continue
-            if caps:
-                return caps, key, kind == "automatic_captions"
-    return [], None, False
+                caps, words = parse_json3(ydl.urlopen(req).read(), kind == "automatic_captions")
+                if caps:
+                    return caps, words, key, kind == "automatic_captions", None
+                break
+            except Exception as e:  # captions are optional
+                err = str(e)
+                print("captions failed:", kind, key, err)
+                if "429" not in err:
+                    break
+    return [], [], None, False, err
 
 
-def run_job(job, url, height):
+VIDEO_ID = re.compile(r"(?:v=|youtu\.be/|shorts/|live/|embed/)([\w-]{11})")
+
+
+def run_job(job, url, height, vp9):
     try:
+        m = VIDEO_ID.search(url)
+        if m:  # 24시간 안에 받은 영상이면 유튜브에 다시 묻지 않는다
+            stem = f"{m.group(1)}_{height}_{'vp9' if vp9 else 'avc'}"
+            meta = os.path.join(CACHE, stem + ".json")
+            if os.path.isfile(meta) and os.path.isfile(os.path.join(CACHE, stem + ".mp4")):
+                with open(meta, encoding="utf-8") as f:
+                    result = json.load(f)
+                if not result.get("captionError"):
+                    return job.update(stage="done", progress=1, message="완료", result=result)
         job.update(stage="info", message="영상 정보 읽는 중...")
         with yt_dlp.YoutubeDL(base_opts()) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -87,10 +154,10 @@ def run_job(job, url, height):
             if (info.get("duration") or 0) > MAX_DURATION:
                 raise RuntimeError("3시간보다 긴 영상은 지원하지 않아요.")
             job.update(stage="captions", message="자막 가져오는 중...", title=info.get("title"))
-            captions, cap_lang, cap_auto = fetch_captions(ydl, info)
+            captions, words, cap_lang, cap_auto, cap_err = fetch_captions(ydl, info)
 
         vid = info["id"]
-        stem = f"{vid}_{height}"
+        stem = f"{vid}_{height}_{'vp9' if vp9 else 'avc'}"
         found = glob.glob(os.path.join(CACHE, stem + ".mp4"))
         if not found:
             seen = []
@@ -106,18 +173,25 @@ def run_job(job, url, height):
                 elif d["status"] == "finished":
                     job.update(message="영상과 소리 합치는 중...")
 
-            fmt = (f"bv*[height<={height}][vcodec^=avc1]+ba[ext=m4a]/"
+            # 크롬은 유튜브 H.264 스트림의 일부 구간에서 멈춘 채 seek 가 끝나지 않는 일이 있어
+            # 브라우저가 VP9 을 재생할 수 있으면 VP9 을 먼저 받는다 (둘 다 mp4 로 합침)
+            # m3u8(HLS) 스트림은 빈 파일로 끝나는 일이 있어 https 로 바로 받는 형식을 먼저 고른다
+            h = f"[height<={height}][protocol^=http][protocol!*=m3u8]"
+            vp9_first = f"bv*{h}[vcodec~='^vp0?9']+ba[ext=m4a][protocol^=http]/" if vp9 else ""
+            fmt = (vp9_first +
+                   f"bv*{h}[vcodec^=avc1]+ba[ext=m4a][protocol^=http]/"
                    f"bv*[height<={height}][ext=mp4]+ba[ext=m4a]/"
                    f"b[height<={height}][ext=mp4]/bv*[height<={height}]+ba/b")
-            opts = {**base_opts(), "format": fmt, "merge_output_format": "mp4",
+            opts = {**base_opts(), "format": fmt, "format_sort": [f"res:{height}", "fps:30"], "merge_output_format": "mp4",
                     "outtmpl": os.path.join(CACHE, stem + ".%(ext)s"), "progress_hooks": [hook]}
             with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([info.get("webpage_url") or url])
+                # 이미 받은 영상 정보를 다시 써서 유튜브에 한 번 더 묻지 않는다 (봇 확인·429 를 덜 만난다)
+                ydl.process_ie_result(info, download=True)
             found = glob.glob(os.path.join(CACHE, stem + ".mp4"))
             if not found:
                 raise RuntimeError("영상 파일을 만들지 못했어요.")
 
-        job.update(stage="done", progress=1, message="완료", result={
+        result = {
             "id": vid,
             "title": info.get("title"),
             "duration": info.get("duration"),
@@ -126,14 +200,31 @@ def run_job(job, url, height):
             "chapters": [{"start": c["start_time"], "end": c["end_time"], "title": c["title"]}
                          for c in info.get("chapters") or []],
             "captions": captions,
+            "words": words,
+            "captionError": bool(cap_err and not captions),
             "captionLang": cap_lang,
             "captionAuto": cap_auto,
-        })
+        }
+        with open(os.path.join(CACHE, stem + ".json"), "w", encoding="utf-8") as f:
+            json.dump(result, f, ensure_ascii=False)
+        job.update(stage="done", progress=1, message="완료", result=result)
     except Exception as err:
         msg = str(err)
-        if isinstance(err, yt_dlp.utils.DownloadError):
-            msg = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*)?(\S+:\s*)?", "", msg)
+        if isinstance(err, yt_dlp.utils.YoutubeDLError):
+            msg = korean_error(re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*)?(\S+:\s*)?", "", msg))
+        print("job failed:", str(err)[:300])
         job.update(stage="error", message=msg[:300])
+
+
+def finalize_video(src, dst):
+    """브라우저 녹화본(MediaRecorder) → 어디서나 재생되는 mp4 (H.264 30fps + AAC, faststart).
+    녹화본은 프레임 간격이 들쭉날쭉하고 타임스탬프가 겹치기도 해서 일정한 30fps 로 다시 인코딩한다."""
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
+           "-vf", "fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+           "-profile:v", "high", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", dst]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    if r.returncode != 0 or not os.path.getsize(dst):
+        raise RuntimeError(r.stderr[-300:])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -170,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
     def do_POST(self):
+        if urlparse(self.path).path == "/api/remux":
+            return self.remux()
         if urlparse(self.path).path != "/api/youtube":
             return self.send_json({"error": "not found"}, 404)
         try:
@@ -180,10 +273,32 @@ class Handler(BaseHTTPRequestHandler):
         if not YT_URL.match(url):
             return self.send_json({"error": "유튜브 영상 링크를 넣어 주세요."}, 400)
         height = 1080 if body.get("height") == 1080 else 720
+        vp9 = body.get("vp9") is True
         job_id = uuid.uuid4().hex
         JOBS[job_id] = {"stage": "queued", "progress": 0, "message": "대기 중..."}
-        threading.Thread(target=run_job, args=(JOBS[job_id], url, height), daemon=True).start()
+        threading.Thread(target=run_job, args=(JOBS[job_id], url, height, vp9), daemon=True).start()
         self.send_json({"job": job_id})
+
+    def remux(self):
+        size = int(self.headers.get("Content-Length", 0) or 0)
+        if not shutil.which("ffmpeg") or not 0 < size < 1 << 30:
+            return self.send_json({"error": "변환할 수 없어요."}, 400)
+        with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+            src, dst = os.path.join(tmp, "in"), os.path.join(tmp, "out.mp4")
+            with open(src, "wb") as f:
+                left = size
+                while left:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            try:
+                finalize_video(src, dst)
+            except Exception as err:
+                print("remux failed:", err)
+                return self.send_json({"error": "변환에 실패했어요."}, 500)
+            self.send_file(dst, "video/mp4")
 
     def log_message(self, fmt, *args):
         if "/api/job/" not in self.path:
