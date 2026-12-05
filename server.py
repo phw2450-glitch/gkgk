@@ -237,6 +237,64 @@ def finalize_video(src, dst):
         raise RuntimeError(r.stderr[-300:])
 
 
+CAPTION = {"type": "object", "additionalProperties": False, "required": ["at", "dur", "text"],
+           "properties": {"at": {"type": "number"}, "dur": {"type": "number"}, "text": {"type": "string"}}}
+SHOT = {"type": "object", "additionalProperties": False, "required": ["scene", "act", "in", "out", "captions"],
+        "properties": {"scene": {"type": "integer"}, "act": {"type": "string", "enum": ["기", "승", "전", "결"]},
+                       "in": {"type": "number"}, "out": {"type": "number"},
+                       "captions": {"type": "array", "items": CAPTION}}}
+PLAN_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["shorts"],
+               "properties": {"shorts": {"type": "array", "items": {
+                   "type": "object", "additionalProperties": False, "required": ["topic", "title", "logline", "shots"],
+                   "properties": {"topic": {"type": "string"}, "title": {"type": "string"},
+                                  "logline": {"type": "string"}, "shots": {"type": "array", "items": SHOT}}}}}}
+
+
+def plan_story(prompt, images):
+    """장면 목록·대사·장면 사진을 Claude 에게 보내 주제 → 기승전결 → 장면 → 자막 기획을 받는다."""
+    import anthropic
+
+    content = []
+    for im in images[:80]:
+        content.append({"type": "text", "text": f"Frame of scene #{int(im['scene'])}:"})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": im["data"]}})
+    content.append({"type": "text", "text": prompt})
+    client = anthropic.Anthropic()
+    with client.beta.messages.stream(
+        model="claude-opus-5-5",
+        max_tokens=32000,
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+        output_config={"effort": "high", "format": {"type": "json_schema", "schema": PLAN_SCHEMA}},
+        messages=[{"role": "user", "content": content}],
+    ) as stream:
+        msg = stream.get_final_message()
+    if msg.stop_reason == "refusal":
+        raise RuntimeError("Claude 가 이 영상의 기획을 거절했어요.")
+    if msg.stop_reason == "max_tokens":
+        raise RuntimeError("기획이 너무 길어져서 끊겼어요. 개수를 줄여 다시 시도해 주세요.")
+    return json.loads(next(b.text for b in msg.content if b.type == "text"))
+
+
+def plan_error(err):
+    import anthropic
+
+    if isinstance(err, anthropic.AuthenticationError):
+        return "Claude API 인증에 실패했어요. API 키를 확인해 주세요."
+    if isinstance(err, anthropic.PermissionDeniedError):
+        return "이 API 키로는 Claude Opus 5.5 를 쓸 수 없어요."
+    if isinstance(err, anthropic.RateLimitError):
+        return "Claude API 사용량 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요."
+    if isinstance(err, anthropic.APIStatusError):
+        return f"Claude API 오류 ({err.status_code}): {str(err.message)[:200]}"
+    if isinstance(err, anthropic.APIConnectionError):
+        return "Claude API 에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."
+    msg = str(err)
+    if "api_key" in msg or "auth" in msg.lower() or "credential" in msg.lower():
+        return "Claude API 로그인이 필요해요. 터미널에서 ant auth login 을 하거나 ANTHROPIC_API_KEY 를 설정한 뒤 서버를 다시 켜 주세요."
+    return "AI 기획에 실패했어요: " + msg[:200]
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode()
@@ -271,14 +329,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"error": "not found"}, 404)
 
     def do_POST(self):
-        if urlparse(self.path).path == "/api/remux":
+        path = urlparse(self.path).path
+        if path == "/api/remux":
             return self.remux()
-        if urlparse(self.path).path != "/api/youtube":
+        if path not in ("/api/youtube", "/api/plan"):
             return self.send_json({"error": "not found"}, 404)
+        size = int(self.headers.get("Content-Length", 0) or 0)
+        if size > 64 << 20:
+            return self.send_json({"error": "요청이 너무 커요."}, 413)
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+            body = json.loads(self.rfile.read(size) or b"{}")
         except ValueError:
             return self.send_json({"error": "잘못된 요청이에요."}, 400)
+        if path == "/api/plan":
+            try:
+                return self.send_json(plan_story(str(body.get("prompt", "")), body.get("images") or []))
+            except Exception as err:
+                print("plan failed:", repr(err)[:300])
+                return self.send_json({"error": plan_error(err)}, 502)
         url = str(body.get("url", "")).strip()
         if not YT_URL.match(url):
             return self.send_json({"error": "유튜브 영상 링크를 넣어 주세요."}, 400)
