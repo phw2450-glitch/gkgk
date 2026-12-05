@@ -3,15 +3,454 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>로또 번호 추첨기</title>
+    <title>VELOCE — 바람을 가르다</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Bebas+Neue&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <h1>로또 번호 추첨기</h1>
-        <button id="generate">추첨</button>
-        <div id="numbers" class="numbers-container"></div>
+
+<!-- 로딩 화면 -->
+<div class="loader" id="loader">
+    <div class="loader-inner">
+        <svg class="loader-bike" viewBox="0 0 120 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="44" r="14" stroke="#FF4D00" stroke-width="3" fill="none"/>
+            <circle cx="100" cy="44" r="14" stroke="#FF4D00" stroke-width="3" fill="none"/>
+            <circle cx="20" cy="44" r="3" fill="#FF4D00"/>
+            <circle cx="100" cy="44" r="3" fill="#FF4D00"/>
+            <path d="M20 44 L45 18 L68 44" stroke="#e0e0e0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M68 44 L100 44" stroke="#e0e0e0" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M45 18 L68 44" stroke="#e0e0e0" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M45 18 L60 18" stroke="#e0e0e0" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M55 14 L65 14" stroke="#e0e0e0" stroke-width="3" stroke-linecap="round"/>
+            <path d="M68 44 L72 30 L80 30" stroke="#e0e0e0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="loader-bar"><div class="loader-progress" id="loaderProgress"></div></div>
+        <span class="loader-brand">VELOCE</span>
     </div>
-    <script src="main.js"></script>
+</div>
+
+<!-- 커스텀 커서 -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-follower" id="cursorFollower"></div>
+
+<!-- 네비게이션 -->
+<nav class="navbar" id="navbar">
+    <a href="#home" class="nav-logo">
+        <svg width="28" height="16" viewBox="0 0 120 60" fill="none">
+            <circle cx="20" cy="44" r="14" stroke="currentColor" stroke-width="4" fill="none"/>
+            <circle cx="100" cy="44" r="14" stroke="currentColor" stroke-width="4" fill="none"/>
+            <path d="M20 44 L45 18 L68 44 L100 44" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M45 18 L68 44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+            <path d="M45 18 L60 18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+            <path d="M55 14 L65 14" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+            <path d="M68 44 L72 30 L80 30" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        VELOCE
+    </a>
+    <ul class="nav-links" id="navLinks">
+        <li><a href="#home" class="nav-link">홈</a></li>
+        <li><a href="#story" class="nav-link">브랜드</a></li>
+        <li><a href="#products" class="nav-link">제품</a></li>
+        <li><a href="#testimonials" class="nav-link">리뷰</a></li>
+        <li><a href="#contact" class="nav-link">문의</a></li>
+    </ul>
+    <div class="nav-right">
+        <button class="nav-cart-btn" id="cartBtn" aria-label="장바구니">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            <span class="cart-badge" id="cartCount">0</span>
+        </button>
+        <button class="hamburger" id="hamburger" aria-label="메뉴">
+            <span></span><span></span><span></span>
+        </button>
+    </div>
+</nav>
+
+<!-- 히어로 -->
+<section class="hero" id="home">
+    <div class="hero-particles" id="particles"></div>
+    <div class="hero-left">
+        <div class="hero-tag reveal-up">2026 시즌 컬렉션</div>
+        <h1 class="hero-title reveal-up" style="--d:.1s">
+            바람을<br>가르다<span class="dot">.</span>
+        </h1>
+        <p class="hero-sub reveal-up" style="--d:.25s">
+            항공우주 소재와 정밀 엔지니어링이 만나는 곳.<br>
+            VELOCE는 단순한 자전거가 아닌 경험입니다.
+        </p>
+        <div class="hero-actions reveal-up" style="--d:.4s">
+            <a href="#products" class="btn-primary">컬렉션 보기</a>
+            <a href="#story" class="btn-ghost">브랜드 스토리</a>
+        </div>
+        <div class="hero-stats reveal-up" style="--d:.55s">
+            <div class="stat"><span class="stat-num" data-target="12000">0</span>+<div class="stat-label">고객</div></div>
+            <div class="stat-divider"></div>
+            <div class="stat"><span class="stat-num" data-target="98">0</span>%<div class="stat-label">만족도</div></div>
+            <div class="stat-divider"></div>
+            <div class="stat"><span class="stat-num" data-target="15">0</span>년<div class="stat-label">역사</div></div>
+        </div>
+    </div>
+    <div class="hero-right">
+        <div class="hero-glow"></div>
+        <svg class="hero-bike-svg" viewBox="0 0 360 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- 뒷바퀴 -->
+            <circle class="wheel" cx="80" cy="160" r="55" stroke="#FF4D00" stroke-width="6" fill="none"/>
+            <circle cx="80" cy="160" r="8" fill="#FF4D00"/>
+            <!-- 앞바퀴 -->
+            <circle class="wheel" cx="280" cy="160" r="55" stroke="#FF4D00" stroke-width="6" fill="none"/>
+            <circle cx="280" cy="160" r="8" fill="#FF4D00"/>
+            <!-- 스포크 뒤 -->
+            <line class="spoke" x1="80" y1="105" x2="80" y2="215" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <line class="spoke" x1="25" y1="160" x2="135" y2="160" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <line class="spoke" x1="41" y1="121" x2="119" y2="199" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <line class="spoke" x1="119" y1="121" x2="41" y2="199" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <!-- 스포크 앞 -->
+            <line class="spoke" x1="280" y1="105" x2="280" y2="215" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <line class="spoke" x1="225" y1="160" x2="335" y2="160" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <line class="spoke" x1="241" y1="121" x2="319" y2="199" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <line class="spoke" x1="319" y1="121" x2="241" y2="199" stroke="#FF4D00" stroke-width="2" stroke-linecap="round"/>
+            <!-- 프레임 -->
+            <path d="M80 160 L140 60 L200 160 Z" stroke="white" stroke-width="5" stroke-linejoin="round" fill="none"/>
+            <path d="M200 160 L280 160" stroke="white" stroke-width="5" stroke-linecap="round"/>
+            <path d="M140 60 L200 160" stroke="white" stroke-width="5" stroke-linecap="round"/>
+            <!-- 시트포스트 -->
+            <path d="M140 60 L160 160" stroke="white" stroke-width="5" stroke-linecap="round"/>
+            <!-- 시트 -->
+            <path d="M125 55 L175 55" stroke="white" stroke-width="7" stroke-linecap="round"/>
+            <!-- 핸들바 포크 -->
+            <path d="M200 160 L220 60 L280 160" stroke="white" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- 핸들바 -->
+            <path d="M205 55 L235 55" stroke="white" stroke-width="7" stroke-linecap="round"/>
+            <!-- 페달 -->
+            <circle cx="160" cy="160" r="12" stroke="#FF4D00" stroke-width="4" fill="none"/>
+            <line x1="152" y1="168" x2="168" y2="152" stroke="#FF4D00" stroke-width="3" stroke-linecap="round"/>
+            <line x1="152" y1="152" x2="168" y2="168" stroke="#FF4D00" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <div class="hero-bike-shadow"></div>
+    </div>
+    <div class="hero-scroll-hint">
+        <div class="scroll-line"></div>
+        <span>스크롤</span>
+    </div>
+</section>
+
+<!-- 브랜드 스토리 -->
+<section class="story" id="story">
+    <div class="story-inner">
+        <div class="story-text">
+            <div class="label reveal-left">브랜드 스토리</div>
+            <h2 class="reveal-left" style="--d:.1s">속도는 철학이다</h2>
+            <p class="reveal-left" style="--d:.2s">
+                2011년, 작은 공방에서 시작된 VELOCE는 오직 하나의 목표만을
+                추구했습니다. 라이더와 자전거가 하나가 되는 그 순간을 더
+                완벽하게 만드는 것.
+            </p>
+            <p class="reveal-left" style="--d:.3s">
+                15년이 지난 지금, 우리는 여전히 같은 철학으로 만듭니다.
+                최고의 소재, 최정밀 공정, 그리고 라이더를 위한 설계.
+            </p>
+            <a href="#products" class="btn-primary reveal-left" style="--d:.4s">제품 보러가기</a>
+        </div>
+        <div class="story-cards">
+            <div class="story-card reveal-right" style="--d:.1s">
+                <div class="story-card-num">01</div>
+                <h4>정밀 설계</h4>
+                <p>3D 풍동 시뮬레이션을 거친 공기역학 최적 프레임</p>
+            </div>
+            <div class="story-card reveal-right" style="--d:.2s">
+                <div class="story-card-num">02</div>
+                <h4>항공 소재</h4>
+                <p>7시리즈 알루미늄 & T700 카본 파이버 채택</p>
+            </div>
+            <div class="story-card reveal-right" style="--d:.3s">
+                <div class="story-card-num">03</div>
+                <h4>핸드메이드</h4>
+                <p>숙련 장인이 직접 용접하는 프레미엄 수제 용접</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 제품 섹션 -->
+<section class="products" id="products">
+    <div class="products-header">
+        <div class="label reveal-up">제품 라인업</div>
+        <h2 class="reveal-up" style="--d:.1s">당신의 라이드를 위한 선택</h2>
+        <div class="filter-tabs reveal-up" style="--d:.2s">
+            <button class="filter-btn active" data-filter="all">ALL</button>
+            <button class="filter-btn" data-filter="road">ROAD</button>
+            <button class="filter-btn" data-filter="mtb">MTB</button>
+            <button class="filter-btn" data-filter="city">CITY</button>
+            <button class="filter-btn" data-filter="electric">E-BIKE</button>
+        </div>
+    </div>
+    <div class="product-grid" id="productGrid"></div>
+</section>
+
+<!-- 하이라이트 배너 -->
+<div class="highlight-banner">
+    <div class="banner-track">
+        <span>FREE SHIPPING &nbsp;·&nbsp;</span>
+        <span>3년 품질 보증 &nbsp;·&nbsp;</span>
+        <span>전국 당일 출고 &nbsp;·&nbsp;</span>
+        <span>무이자 12개월 &nbsp;·&nbsp;</span>
+        <span>FREE SHIPPING &nbsp;·&nbsp;</span>
+        <span>3년 품질 보증 &nbsp;·&nbsp;</span>
+        <span>전국 당일 출고 &nbsp;·&nbsp;</span>
+        <span>무이자 12개월 &nbsp;·&nbsp;</span>
+        <span>FREE SHIPPING &nbsp;·&nbsp;</span>
+        <span>3년 품질 보증 &nbsp;·&nbsp;</span>
+    </div>
+</div>
+
+<!-- 특징 섹션 -->
+<section class="features" id="features">
+    <div class="features-inner">
+        <div class="features-left">
+            <div class="label reveal-up">VELOCE 만의 차이</div>
+            <h2 class="reveal-up" style="--d:.1s">타협 없는<br>퍼포먼스</h2>
+            <div class="feature-list">
+                <div class="feature-item reveal-up" style="--d:.2s">
+                    <div class="feature-num">01</div>
+                    <div class="feature-text">
+                        <h4>초경량 프레임</h4>
+                        <p>항공우주 알루미늄 합금, 최소 6.8kg 달성</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal-up" style="--d:.3s">
+                    <div class="feature-num">02</div>
+                    <div class="feature-text">
+                        <h4>3년 무상 보증</h4>
+                        <p>전 제품 3년 프레임 + 1년 부품 보증</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal-up" style="--d:.4s">
+                    <div class="feature-num">03</div>
+                    <div class="feature-text">
+                        <h4>전문가 조립 배송</h4>
+                        <p>VELOCE 인증 기술자가 직접 조립 후 배송</p>
+                    </div>
+                </div>
+                <div class="feature-item reveal-up" style="--d:.5s">
+                    <div class="feature-num">04</div>
+                    <div class="feature-text">
+                        <h4>탄소중립 제조</h4>
+                        <p>100% 재생에너지 공장, RE100 인증 완료</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="features-right reveal-right">
+            <div class="spec-ring">
+                <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="100" cy="100" r="90" stroke="rgba(255,77,0,0.15)" stroke-width="1"/>
+                    <circle cx="100" cy="100" r="70" stroke="rgba(255,77,0,0.1)" stroke-width="1"/>
+                    <circle cx="100" cy="100" r="50" stroke="rgba(255,77,0,0.08)" stroke-width="1"/>
+                    <circle class="ring-progress" cx="100" cy="100" r="90" stroke="#FF4D00" stroke-width="3" stroke-dasharray="565" stroke-dashoffset="565" stroke-linecap="round" transform="rotate(-90 100 100)"/>
+                </svg>
+                <div class="spec-ring-inner">
+                    <div class="spec-big" id="specWeight">6.8</div>
+                    <div class="spec-unit">kg</div>
+                    <div class="spec-label">최소 무게</div>
+                </div>
+            </div>
+            <div class="spec-badges">
+                <div class="spec-badge"><span class="sb-val">22</span><span class="sb-unit">단</span><div>변속</div></div>
+                <div class="spec-badge"><span class="sb-val">120</span><span class="sb-unit">km</span><div>전기 주행</div></div>
+                <div class="spec-badge"><span class="sb-val">15</span><span class="sb-unit">년</span><div>브랜드 역사</div></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 리뷰 섹션 -->
+<section class="testimonials" id="testimonials">
+    <div class="label reveal-up" style="text-align:center">고객 리뷰</div>
+    <h2 class="reveal-up" style="--d:.1s; text-align:center">라이더들의 이야기</h2>
+    <div class="reviews-track-wrap">
+        <div class="reviews-track" id="reviewsTrack">
+            <!-- JS로 렌더링 -->
+        </div>
+    </div>
+    <div class="review-dots" id="reviewDots"></div>
+</section>
+
+<!-- 스펙 비교 -->
+<section class="compare">
+    <div class="label reveal-up" style="text-align:center">모델 비교</div>
+    <h2 class="reveal-up" style="--d:.1s; text-align:center">나에게 맞는 모델은?</h2>
+    <div class="compare-wrap reveal-up" style="--d:.2s">
+        <table class="compare-table">
+            <thead>
+                <tr>
+                    <th class="th-spec">스펙</th>
+                    <th>
+                        <div class="th-model">Air S1</div>
+                        <div class="th-cat">로드</div>
+                    </th>
+                    <th>
+                        <div class="th-model">Trail X</div>
+                        <div class="th-cat">MTB</div>
+                    </th>
+                    <th class="th-featured">
+                        <div class="th-badge">추천</div>
+                        <div class="th-model">E+ Pro</div>
+                        <div class="th-cat">전기</div>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>무게</td><td>6.8 kg</td><td>10.5 kg</td><td class="featured-col">14.5 kg</td></tr>
+                <tr><td>변속</td><td>22단</td><td>12단</td><td class="featured-col">7단</td></tr>
+                <tr><td>브레이크</td><td>유압 디스크</td><td>유압 디스크</td><td class="featured-col">유압 디스크</td></tr>
+                <tr><td>서스펜션</td><td>없음</td><td>풀서스펜션</td><td class="featured-col">없음</td></tr>
+                <tr><td>배터리</td><td>—</td><td>—</td><td class="featured-col">504Wh</td></tr>
+                <tr><td>전기 주행</td><td>—</td><td>—</td><td class="featured-col">최대 120km</td></tr>
+                <tr>
+                    <td>가격</td>
+                    <td>₩1,290,000</td>
+                    <td>₩1,590,000</td>
+                    <td class="featured-col price-highlight">₩2,490,000</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- 문의 섹션 -->
+<section class="contact" id="contact">
+    <div class="contact-inner">
+        <div class="contact-left">
+            <div class="label reveal-left">CONTACT</div>
+            <h2 class="reveal-left" style="--d:.1s">궁금한 것이<br>있으신가요?</h2>
+            <div class="contact-details">
+                <div class="contact-detail reveal-left" style="--d:.2s">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF4D00" stroke-width="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.72A2 2 0 012.18 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.15A16 16 0 0015.1 16.34l1.27-.55a2 2 0 012.11.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+                    <span>1588-0000</span>
+                </div>
+                <div class="contact-detail reveal-left" style="--d:.3s">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF4D00" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                    <span>hello@veloce.kr</span>
+                </div>
+                <div class="contact-detail reveal-left" style="--d:.4s">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF4D00" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span>서울 강남구 테헤란로 123</span>
+                </div>
+            </div>
+        </div>
+        <form class="contact-form reveal-right" id="contactForm">
+            <div class="form-row">
+                <div class="form-group">
+                    <input type="text" id="nameInput" placeholder=" " required/>
+                    <label>이름</label>
+                </div>
+                <div class="form-group">
+                    <input type="email" id="emailInput" placeholder=" " required/>
+                    <label>이메일</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <select id="inquiryType">
+                    <option value="">문의 유형을 선택하세요</option>
+                    <option>제품 구매 문의</option>
+                    <option>AS / 수리</option>
+                    <option>배송 문의</option>
+                    <option>기타</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <textarea id="messageInput" placeholder=" " rows="5" required></textarea>
+                <label>문의 내용</label>
+            </div>
+            <button type="submit" class="btn-primary btn-full">문의 보내기 →</button>
+        </form>
+    </div>
+</section>
+
+<!-- 장바구니 사이드바 -->
+<div class="cart-overlay" id="cartOverlay"></div>
+<div class="cart-sidebar" id="cartSidebar">
+    <div class="cart-header">
+        <h3>장바구니</h3>
+        <button class="cart-close" id="closeCart">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+    <div class="cart-body" id="cartItems">
+        <div class="cart-empty-state">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            <p>장바구니가 비어있습니다</p>
+        </div>
+    </div>
+    <div class="cart-footer">
+        <div class="cart-total-row">
+            <span>합계</span>
+            <strong id="cartTotal">₩0</strong>
+        </div>
+        <button class="btn-primary btn-full" id="checkoutBtn">결제하기 →</button>
+    </div>
+</div>
+
+<!-- 상품 상세 모달 -->
+<div class="product-modal-overlay" id="productModalOverlay">
+    <div class="product-modal" id="productModal"></div>
+</div>
+
+<!-- 토스트 -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- 푸터 -->
+<footer class="footer">
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <div class="footer-logo">VELOCE</div>
+            <p>바람을 가르다. 한계를 넘다.</p>
+            <div class="footer-social">
+                <a href="#" aria-label="Instagram">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+                </a>
+                <a href="#" aria-label="YouTube">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22.54 6.42a2.78 2.78 0 00-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 00-1.95 1.96A29 29 0 001 12a29 29 0 00.46 5.58A2.78 2.78 0 003.41 19.6C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 001.95-1.95A29 29 0 0023 12a29 29 0 00-.46-5.58z"/><polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02"/></svg>
+                </a>
+                <a href="#" aria-label="Facebook">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
+                </a>
+            </div>
+        </div>
+        <div class="footer-links">
+            <div class="footer-col">
+                <h5>제품</h5>
+                <a href="#">로드바이크</a>
+                <a href="#">MTB</a>
+                <a href="#">시티바이크</a>
+                <a href="#">전기자전거</a>
+            </div>
+            <div class="footer-col">
+                <h5>브랜드</h5>
+                <a href="#">브랜드 스토리</a>
+                <a href="#">기술력</a>
+                <a href="#">지속가능성</a>
+                <a href="#">미디어</a>
+            </div>
+            <div class="footer-col">
+                <h5>고객지원</h5>
+                <a href="#">AS 신청</a>
+                <a href="#">배송 조회</a>
+                <a href="#">매장 찾기</a>
+                <a href="#">FAQ</a>
+            </div>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <p>© 2026 VELOCE Bicycles Co., Ltd. All rights reserved.</p>
+        <div class="footer-bottom-links">
+            <a href="#">개인정보처리방침</a>
+            <a href="#">이용약관</a>
+        </div>
+    </div>
+</footer>
+
+<script src="main.js"></script>
 </body>
 </html>
