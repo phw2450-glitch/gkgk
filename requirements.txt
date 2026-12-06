@@ -1,1 +1,6 @@
 yt-dlp[default,curl-cffi]>=2025.11.12
+# 폴더 영상 -> AI 쇼츠 (/ai)
+anthropic>=2.0
+faster-whisper>=1.1
+opencv-python-headless>=4.8,<5
+numpy

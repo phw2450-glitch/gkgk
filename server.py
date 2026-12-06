@@ -16,12 +16,13 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
 from yt_dlp.networking import Request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+import aishorts  # noqa: E402
 CACHE = os.path.join(ROOT, "cache")
 MAX_DURATION = 3 * 60 * 60
 CACHE_TTL = 24 * 60 * 60
@@ -261,6 +262,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(os.path.join(ROOT, "shorts.html"), "text/html; charset=utf-8")
         if path == "/api/ping":
             return self.send_json({"ok": True})
+        if path in ("/ai", "/ai.html"):
+            return self.send_file(os.path.join(ROOT, "ai.html"), "text/html; charset=utf-8")
+        if path.startswith("/api/ai/"):
+            return self.ai_get(path, parse_qs(urlparse(self.path).query))
         m = re.fullmatch(r"/api/job/([0-9a-f]{32})", path)
         if m:
             job = JOBS.get(m.group(1))
@@ -270,9 +275,49 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(os.path.join(CACHE, m.group(1)), "video/mp4")
         self.send_json({"error": "not found"}, 404)
 
+    def ai_get(self, path, q):
+        arg = lambda k: (q.get(k) or [""])[0]  # noqa: E731
+        try:
+            if path == "/api/ai/files":
+                return self.send_json({"folder": aishorts.INPUT, "output": aishorts.OUTPUT,
+                                       "files": aishorts.list_files(), "models": aishorts.WHISPER_MODELS})
+            if path == "/api/ai/thumb":
+                p = os.path.join(aishorts.plan_dir(arg("plan")), os.path.basename(arg("f")))
+                if re.fullmatch(r"thumb_\d+\.jpg", os.path.basename(p)) and os.path.isfile(p):
+                    return self.send_file(p, "image/jpeg")
+            if path == "/api/ai/music":
+                p = aishorts.music_path(arg("id"))
+                if p:
+                    ext = os.path.splitext(p)[1].lower()
+                    return self.send_file(p, {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg"}.get(ext, "audio/wav"))
+            if path == "/api/ai/out":
+                return self.send_file(aishorts.output_path(arg("name")), "video/mp4")
+        except aishorts.AIError as err:
+            return self.send_json({"error": str(err)}, 404)
+        self.send_json({"error": "not found"}, 404)
+
+    def ai_post(self, path, body):
+        job_id = uuid.uuid4().hex
+        JOBS[job_id] = {"stage": "queued", "progress": 0, "message": "대기 중..."}
+        if path == "/api/ai/plan":
+            target, args = aishorts.run_plan, (str(body.get("file", "")), str(body.get("model", "small")))
+        elif path == "/api/ai/render":
+            target, args = aishorts.run_render, (str(body.get("plan", "")), body.get("edits") or {})
+        else:
+            JOBS.pop(job_id)
+            return self.send_json({"error": "not found"}, 404)
+        threading.Thread(target=target, args=(JOBS[job_id],) + args, daemon=True).start()
+        self.send_json({"job": job_id})
+
     def do_POST(self):
         if urlparse(self.path).path == "/api/remux":
             return self.remux()
+        if urlparse(self.path).path.startswith("/api/ai/"):
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+            except ValueError:
+                return self.send_json({"error": "잘못된 요청이에요."}, 400)
+            return self.ai_post(urlparse(self.path).path, body)
         if urlparse(self.path).path != "/api/youtube":
             return self.send_json({"error": "not found"}, 404)
         try:

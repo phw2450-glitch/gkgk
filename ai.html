@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 쇼츠 편집</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0b0b0d;--panel:#131316;--card:#1b1b20;--line:#2a2a31;--line2:#3a3a44;
+  --text:#f2f2f5;--sub:#a3a3ad;--mute:#6b6b76;
+  --accent:#ff4d2e;--accent2:#ff6a4f;--ok:#22c55e;--warn:#f59e0b;--hi:#ffe500;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+.hidden{display:none!important}
+.top{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+.brand i{width:22px;height:22px;border-radius:6px;background:var(--accent);display:grid;place-items:center;font-style:normal;font-size:12px}
+.grow{flex:1}
+.btn{border:1px solid var(--line2);background:var(--card);padding:9px 14px;border-radius:8px;font-weight:500;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:var(--sub)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.primary:hover{background:var(--accent2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.wrap{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:26px;line-height:1.35;margin-bottom:8px}
+h1 em{font-style:normal;color:var(--accent)}
+.lead{color:var(--sub);line-height:1.7;margin-bottom:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h2 b{width:22px;height:22px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font-size:12px}
+.hint{color:var(--mute);font-size:12px;line-height:1.6}
+code{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px;word-break:break-all}
+.files{display:flex;flex-direction:column;gap:6px;margin:12px 0}
+.file{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+.file:hover{border-color:var(--line2)}
+.file.on{border-color:var(--accent);background:#1f1412}
+.file input{accent-color:var(--accent)}
+.file span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file small{color:var(--mute)}
+.empty{padding:22px;text-align:center;color:var(--sub);border:1px dashed var(--line2);border-radius:10px;line-height:1.7}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--sub)}
+.inp{background:var(--card);border:1px solid var(--line2);border-radius:8px;padding:9px 11px;width:100%}
+.inp:focus{outline:none;border-color:var(--accent)}
+.bar{height:6px;background:var(--card);border-radius:3px;overflow:hidden;margin:14px 0 8px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.warn{background:#2a1f0a;border:1px solid #5c4410;color:#fcd38a;border-radius:10px;padding:10px 12px;line-height:1.6;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;color:var(--sub);font-size:13px}
+.stat b{color:var(--text)}
+.item{display:flex;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:10px}
+.item.off{opacity:.45}
+.item.hook{border-color:var(--accent)}
+.thumb{width:96px;flex:none;aspect-ratio:9/16;border-radius:8px;background:#000 center/cover;position:relative;overflow:hidden}
+.thumb em{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:10px;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.7)}
+.body{flex:1;min-width:0}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;background:var(--line);color:var(--sub)}
+.tag.h{background:var(--accent);color:#fff}
+.orig{color:var(--mute);font-size:12px;line-height:1.6;margin-bottom:8px}
+.subs{display:flex;flex-direction:column;gap:6px}
+.sub{display:flex;gap:8px;align-items:center}
+.sub .t{font-size:11px;color:var(--mute);width:42px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.sub input{flex:1;min-width:0}
+.prev{font-size:12px;color:var(--sub);margin-top:2px;padding-left:50px}
+.prev mark{background:none;color:var(--hi);font-weight:800;font-size:14px}
+.sw{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-left:auto;cursor:pointer}
+.sw input{accent-color:var(--accent);width:16px;height:16px}
+.actions{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:20px 0 8px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+video{width:100%;max-width:360px;aspect-ratio:9/16;background:#000;border-radius:12px;display:block}
+.done{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.done .info{flex:1;min-width:220px;line-height:1.8}
+.err{color:#fca5a5}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#26262d;border:1px solid var(--line2);padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:calc(100% - 32px);text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media (max-width:640px){
+  h1{font-size:21px}
+  .grid{grid-template-columns:1fr}
+  .thumb{width:72px}
+  .item{gap:10px;padding:10px}
+  .sub .t{display:none}
+  .prev{padding-left:0}
+  .top .btn{padding:7px 10px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i>▶</i>AI 쇼츠 편집</div>
+  <div class="grow"></div>
+  <a class="btn" href="/">← 유튜브·파일 숏츠</a>
+</header>
+
+<main class="wrap">
+  <h1>폴더 속 영상을<br><em>한국어 자막 쇼츠</em>로</h1>
+  <p class="lead">받아쓰기 → AI 편집안(훅 3초, 군말·긴 쉼 빼기, 얼굴 맞춰 세로 자르기, 한국어 자막과 강조, 배경 음악) → 확인하고 승인하면 1080×1920으로 렌더링합니다.</p>
+
+  <!-- 1. 영상 고르기 -->
+  <section class="card" id="stepPick">
+    <h2><b>1</b>영상 고르기</h2>
+    <p class="hint">이 폴더에 영상을 넣고 새로고침을 누르세요: <code id="folder">…</code></p>
+    <div class="files" id="files"></div>
+    <div class="row">
+      <label class="f" style="min-width:220px">받아쓰기 정확도
+        <select class="inp" id="model">
+          <option value="small">빠름 (small)</option>
+          <option value="medium">보통 (medium)</option>
+          <option value="large-v3-turbo">정확 (large-v3-turbo, 느림)</option>
+        </select>
+      </label>
+      <div class="grow"></div>
+      <button class="btn" id="btnRefresh">새로고침</button>
+      <button class="btn primary" id="btnPlan" disabled>편집안 만들기</button>
+    </div>
+  </section>
+
+  <!-- 진행 -->
+  <section class="card hidden" id="stepWork">
+    <h2 id="workTitle">편집안 만드는 중</h2>
+    <div class="bar"><i id="workBar"></i></div>
+    <p class="hint" id="workMsg">대기 중...</p>
+  </section>
+
+  <!-- 2. 편집안 -->
+  <section class="hidden" id="stepPlan">
+    <div class="card">
+      <h2><b>2</b>편집안 확인</h2>
+      <div class="warn hidden" id="planWarn"></div>
+      <div class="grid">
+        <label class="f">화면 제목<input class="inp" id="title" maxlength="40"></label>
+        <label class="f">분위기<select class="inp" id="mood"></select></label>
+        <label class="f">배경 음악<select class="inp" id="music"></select></label>
+        <label class="f">음악 미리 듣기<audio id="musicPrev" controls preload="none" style="width:100%;height:38px"></audio></label>
+      </div>
+      <div class="stat">
+        <span>길이 <b id="sDur">-</b></span>
+        <span>구간 <b id="sCnt">-</b></span>
+        <span>원본 언어 <b id="sLang">-</b></span>
+        <span>편집 <b id="sBy">-</b></span>
+      </div>
+      <p class="hint" style="margin-top:10px" id="hookWhy"></p>
+    </div>
+    <p class="hint" style="margin:0 2px 10px">자막의 <code>[대괄호]</code> 안 단어는 크게 노란색으로 강조돼요. 글을 고치거나 구간을 끌 수 있어요.</p>
+    <div id="items"></div>
+    <div class="actions">
+      <button class="btn" id="btnAgain">다시 만들기</button>
+      <button class="btn primary" id="btnRender">승인하고 렌더링 시작</button>
+    </div>
+  </section>
+
+  <!-- 3. 결과 -->
+  <section class="card hidden" id="stepDone">
+    <h2><b>3</b>완성</h2>
+    <div class="done">
+      <video id="outVideo" controls playsinline></video>
+      <div class="info">
+        <p id="outInfo"></p>
+        <p class="hint">저장 위치: <code id="outPath"></code></p>
+        <div class="row" style="margin-top:12px">
+          <a class="btn primary" id="outDl" download>다운로드</a>
+          <button class="btn" id="btnBack">편집안으로 돌아가기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+let P=null, picked='', busy=false, info=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mmss=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+const LANG={ko:'한국어',en:'영어',ja:'일본어',zh:'중국어',es:'스페인어',fr:'프랑스어',de:'독일어'};
+function toast(m,ms=3500){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),ms); }
+function show(id,on=true){ $(id).classList.toggle('hidden',!on); }
+async function api(url,body){
+  const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error) throw new Error(j.error||'서버에 연결하지 못했어요.');
+  return j;
+}
+async function poll(id,title){
+  show('#stepWork'); $('#workTitle').textContent=title; $('#workBar').style.width='0';
+  for(;;){
+    await new Promise(r=>setTimeout(r,800));
+    let j; try{ j=await api('/api/job/'+id); }catch(e){ continue; }
+    $('#workBar').style.width=Math.round((j.progress||0)*100)+'%';
+    if(j.message) $('#workMsg').textContent=j.message;
+    if(j.stage==='done'){ show('#stepWork',false); return j; }
+    if(j.stage==='error'){ show('#stepWork',false); throw new Error(j.error); }
+  }
+}
+
+// ───── 1. 파일 목록
+async function loadFiles(){
+  try{ info=await api('/api/ai/files'); }
+  catch(e){ $('#files').innerHTML=`<div class="empty err">서버에 연결하지 못했어요. <code>python server.py</code> 로 실행했는지 확인해 주세요.</div>`; return; }
+  $('#folder').textContent=info.folder;
+  if(!info.files.some(f=>f.name===picked)) picked='';
+  $('#files').innerHTML=info.files.length? info.files.map(f=>`
+    <label class="file${f.name===picked?' on':''}"><input type="radio" name="f" value="${esc(f.name)}"${f.name===picked?' checked':''}>
+      <span>${esc(f.name)}</span><small>${(f.size/1048576).toFixed(1)} MB</small></label>`).join('')
+    : `<div class="empty">아직 영상이 없어요.<br>위 폴더에 mp4, mov 같은 영상 파일을 넣고 <b>새로고침</b>을 눌러 주세요.</div>`;
+  if(!picked&&info.files.length===1){ picked=info.files[0].name; $('#files input').checked=true; $('#files .file').classList.add('on'); }
+  $('#btnPlan').disabled=!picked||busy;
+}
+$('#files').addEventListener('change',e=>{
+  picked=e.target.value; document.querySelectorAll('.file').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
+  $('#btnPlan').disabled=busy;
+});
+$('#btnRefresh').onclick=loadFiles;
+
+async function makePlan(){
+  if(!picked||busy) return;
+  busy=true; $('#btnPlan').disabled=true; show('#stepPlan',false); show('#stepDone',false);
+  try{
+    const {job}=await api('/api/ai/plan',{file:picked,model:$('#model').value});
+    const j=await poll(job,'편집안 만드는 중');
+    P=j.plan; renderPlan(); show('#stepPlan'); $('#stepPlan').scrollIntoView({behavior:'smooth'});
+  }catch(e){ toast(e.message,6000); }
+  busy=false; $('#btnPlan').disabled=!picked;
+}
+$('#btnPlan').onclick=makePlan;
+$('#btnAgain').onclick=makePlan;
+
+// ───── 2. 편집안
+function hl(t){ return esc(t).replace(/\[([^\]]+)\]/g,'<mark>$1</mark>'); }
+function renderPlan(){
+  $('#planWarn').textContent=P.warning||''; show('#planWarn',!!P.warning);
+  $('#title').value=P.title;
+  $('#mood').innerHTML=P.moods.map(m=>`<option${m===P.mood?' selected':''}>${m}</option>`).join('');
+  fillMusic();
+  $('#sLang').textContent=LANG[P.lang]||P.lang;
+  $('#sBy').textContent=P.ai?'Claude AI':'기본 규칙';
+  $('#hookWhy').textContent=P.hookReason&&P.ai?'훅으로 고른 이유: '+P.hookReason:'';
+  $('#items').innerHTML=P.items.map((it,k)=>`
+    <div class="item${it.kind==='hook'?' hook':''}${it.on?'':' off'}" data-k="${k}">
+      <div class="thumb" style="background-image:url('/api/ai/thumb?plan=${P.id}&f=${it.thumb||''}')"><em>${it.face?'얼굴 맞춤':'가운데'}</em></div>
+      <div class="body">
+        <div class="head">
+          <span class="tag${it.kind==='hook'?' h':''}">${it.kind==='hook'?'훅 · 맨 앞 3초':'구간 '+k}</span>
+          <span class="hint">원본 ${mmss(it.start)}–${mmss(it.end)}</span>
+          ${it.kind==='hook'?'':`<label class="sw"><input type="checkbox" data-on="${k}"${it.on?' checked':''}>사용</label>`}
+        </div>
+        <div class="orig">${esc(it.text)}</div>
+        <div class="subs">${it.subs.map((s,j)=>`
+          <div><div class="sub"><span class="t">자막 ${j+1}</span><input class="inp" data-k="${k}" data-j="${j}" value="${esc(s.text)}"></div>
+          <div class="prev" id="pv${k}_${j}">${hl(s.text)}</div></div>`).join('')}</div>
+      </div>
+    </div>`).join('');
+  updateStats();
+}
+function fillMusic(){
+  const list=P.tracks[P.mood]||[];
+  if(!list.some(t=>t.id===P.music)) P.music=list[0]?.id||'none';
+  $('#music').innerHTML=list.map(t=>`<option value="${esc(t.id)}"${t.id===P.music?' selected':''}>${esc(t.name)}</option>`).join('');
+  const a=$('#musicPrev'); a.pause();
+  if(P.music==='none') a.removeAttribute('src'); else a.src='/api/ai/music?id='+encodeURIComponent(P.music);
+}
+function updateStats(){
+  const on=P.items.filter(i=>i.on);
+  // 서버 계산(군말·쉼 뺀 길이)을 꺼진 구간 비율로 어림
+  const all=P.items.reduce((a,i)=>a+i.end-i.start,0), cur=on.reduce((a,i)=>a+i.end-i.start,0);
+  $('#sDur').textContent='약 '+Math.round(P.duration*(all?cur/all:1))+'초';
+  $('#sCnt').textContent=on.length+'개';
+}
+$('#mood').onchange=e=>{ P.mood=e.target.value; P.music=''; fillMusic(); };
+$('#music').onchange=e=>{ P.music=e.target.value; fillMusic(); };
+$('#title').oninput=e=>P.title=e.target.value;
+$('#items').addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.j!==undefined){ P.items[+el.dataset.k].subs[+el.dataset.j].text=el.value; $(`#pv${el.dataset.k}_${el.dataset.j}`).innerHTML=hl(el.value); }
+});
+$('#items').addEventListener('change',e=>{
+  const el=e.target; if(el.dataset.on===undefined) return;
+  const k=+el.dataset.on; P.items[k].on=el.checked; el.closest('.item').classList.toggle('off',!el.checked); updateStats();
+});
+
+// ───── 3. 렌더링
+$('#btnRender').onclick=async()=>{
+  if(busy) return;
+  busy=true; $('#btnRender').disabled=true; $('#btnAgain').disabled=true;
+  try{
+    const edits={title:P.title,mood:P.mood,music:P.music,items:P.items.map(i=>({on:i.on,subs:i.subs.map(s=>s.text)}))};
+    const {job}=await api('/api/ai/render',{plan:P.id,edits});
+    show('#stepPlan',false);
+    const j=await poll(job,'렌더링 중');
+    const url='/api/ai/out?name='+encodeURIComponent(j.output);
+    $('#outVideo').src=url; $('#outDl').href=url; $('#outDl').setAttribute('download',j.output);
+    $('#outInfo').innerHTML=`<b>${esc(j.output)}</b><br>1080×1920 · ${j.duration}초 · H.264 + AAC`;
+    $('#outPath').textContent=info.output;
+    show('#stepDone'); $('#stepDone').scrollIntoView({behavior:'smooth'});
+  }catch(e){ toast(e.message,7000); show('#stepPlan'); }
+  busy=false; $('#btnRender').disabled=false; $('#btnAgain').disabled=false;
+};
+$('#btnBack').onclick=()=>{ $('#outVideo').pause(); show('#stepDone',false); show('#stepPlan'); };
+
+loadFiles();
+</script>
+</body>
+</html>

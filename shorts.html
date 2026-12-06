@@ -164,6 +164,7 @@ input[type=color]{width:36px;height:30px;border:1px solid var(--line);border-rad
 <header class="top">
   <div class="brand"><i>▶</i>숏츠 메이커</div>
   <div class="grow"></div>
+  <a class="btn hidden" id="aiLink" href="/ai">폴더 영상 → AI 쇼츠</a>
   <div id="topActions" class="row hidden">
     <button class="btn" id="btnNew">새 영상</button>
     <button class="btn" id="btnExportOne">이 클립 내보내기</button>
@@ -407,6 +408,7 @@ let ytMode=false, SERVER=false;
 const ping = (window.claude&&window.claude.use)||location.protocol==='file:' ? Promise.resolve(null) : fetch('/api/ping').then(r=>r.ok?r.json():null);
 ping.then(j=>{ SERVER=!!(j&&j.ok); }).catch(()=>{}).finally(()=>{
   if(!SERVER) return;
+  $('#aiLink').classList.remove('hidden');
   ['#ytForm','#ytHint','#ytOr'].forEach(s=>$(s).classList.remove('hidden'));
   $('#upTitle').innerHTML='유튜브 링크 하나로<br><em>숏츠 여러 개</em>를 자동으로';
   $('#upDesc').innerHTML='시청자가 많이 다시 본 구간, 소리 크기, 화면 변화를 분석해 볼만한 구간을 골라드립니다.<br>유튜브 자막도 자동으로 들어갑니다. 세로 화면 변환과 제목을 넣어 바로 다운로드하세요.';

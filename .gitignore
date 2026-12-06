@@ -1,2 +1,8 @@
 cache/
 __pycache__/
+ai_work/
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+music/*/
