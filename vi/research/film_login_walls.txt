@@ -1,0 +1,14 @@
+Login walls (skipped, no login attempted)
+- flim.ai: the search engine runs only in the app, which requires an account. https://app.flim.ai/login and https://app.flim.ai/join (the landing page https://flim.ai/ is public)
+- shotdeck.com: https://shotdeck.com/ returned 403 with a Cloudflare "Just a moment..." challenge. The library is subscription/login only.
+
+Blocked by a bot challenge (403 "Just a moment..."). These are not login walls, but no content was reachable headless:
+- https://www.criterion.com/
+- https://letterboxd.com/
+- https://www.cinematography.com/
+- https://www.imdb.com/ (403 Forbidden)
+- https://movie-screencaps.com/ ("Bot Verification" page)
+- https://mubi.com/ (503)
+
+Discontinued:
+- evanerichards.com: the film-still reference archive was taken down. See the post "All Good Things..." at https://www.evanerichards.com/2026/74299/all-good-things/, which cites hosting costs. Search returns no galleries.

@@ -1,0 +1,4 @@
+cosmos.so | https://www.cosmos.so/search?q=data%20visualization | search results blurred behind "Sign up to Cosmos" overlay; skipped entirely
+designspiration.com | https://www.designspiration.com/search/saves/?q=... | partial wall: first ~30 results per search render, then "Signup to explore more"; only the publicly rendered results were used, no login
+medium.muz.li (Muzli) | https://medium.muz.li/ | Medium sign-up prompts on publication page; not used
+api.are.na /v2/users/<user>/channels | https://api.are.na/v2/users/tania-shapovalova/channels | API returns 401; used the public profile page https://www.are.na/<user>/channels instead (no login needed)

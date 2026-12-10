@@ -1,0 +1,3 @@
+underconsideration.com (Brand New)	https://www.underconsideration.com/brandnew/archives/new_logo_and_identity_for_speechmatics_done_in_house.php	full posts require subscription + Log in; only titles/BEFORE-AFTER teaser visible. Used only for leads.
+fontsinuse.com	https://fontsinuse.com/uses?terms=data%20visualization	not a login wall: search returned HTTP 500; topic pages gave no usable thumbnails. Dropped.
+itsnicethat.com	https://www.itsnicethat.com/search?q=data%20identity	not a login wall: search is JS-only behind cookie modal; no results via headless. Dropped.

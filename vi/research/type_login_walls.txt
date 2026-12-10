@@ -1,0 +1,5 @@
+No login walls were hit. All content used was public.
+These sites were blocked, but not by a login:
+https://www.sandoll.co.kr/  (접근 제한 / access restricted)
+https://www.yoondesign.com/  (접근 제한 / access restricted)
+http://www.everyday-practice.com/  (Cloudflare: DNS points to prohibited IP)

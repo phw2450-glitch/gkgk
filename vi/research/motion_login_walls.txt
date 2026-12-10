@@ -1,0 +1,7 @@
+No login walls hit. Never logged in or created accounts.
+Bot/anti-scraping walls (not login, skipped):
+- bloomberg.com  https://www.bloomberg.com/graphics/  ("Are you a robot?" page)
+- nytimes.com    https://www.nytimes.com/spotlight/graphics  (empty page, blocked)
+- reuters.com    https://www.reuters.com/graphics/ and https://graphics.reuters.com/  (redirect to news front, no graphics content)
+Network failure (not a wall): manvsmachine.co.uk (proxy tunnel failed); mvm.com resolved to an unrelated firm.
+Partly empty: gunner.work (JS shell, 0 images); madebysawdust.co.uk (0 images).

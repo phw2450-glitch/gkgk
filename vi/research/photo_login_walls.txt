@@ -1,0 +1,11 @@
+No login walls hit. Never attempted login or account creation.
+Bot-check / anti-scraping walls (not login; skipped, no workaround attempted):
+unsplash.com - https://unsplash.com/s/photos/low-key-still-life (401 "Checking your browser")
+pexels.com - https://www.pexels.com/search/low%20key%20still%20life/ (403 Cloudflare "Just a moment")
+aestheticamagazine.com - https://aestheticamagazine.com/?s=still+life and /category/photography/ (403 Cloudflare)
+collection.cooperhewitt.org - https://collection.cooperhewitt.org/search/collection/?query=stopwatch&has_images=1 (403 Cloudflare)
+moma.org - https://www.moma.org/artists/41 (403 Cloudflare; the generic /collection/ page loaded but ignored the query)
+edgerton-digital-collections.org - https://edgerton-digital-collections.org/galleries/iconic (429 Vercel Security Checkpoint)
+reubenwu.com - https://www.reubenwu.com/ (403 "Checking your browser")
+commons.wikimedia.org - Special:MediaSearch HTML returned 429; used the public MediaWiki API instead (worked)
+collectionapi.metmuseum.org - /v1/search retired (410); used /v1.1/search
